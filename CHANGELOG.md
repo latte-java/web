@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-05
+
 ### Fixed
 
 - `WebTest.withURLParameter` sends the parameter's value. `buildURI` was encoding the key on both sides of the `=`, so `withURLParameter("lang", "uz")` sent `?lang=lang`.
