@@ -14,8 +14,7 @@ import static org.testng.Assert.*;
 public class MissingHandlerTest extends BaseWebTest {
   @Test
   public void missingHandler_defaultBehaviorPreservedWhenNotSet() throws Exception {
-    // Use case: No missing handler is configured. A request for an unregistered path gets the default 404 with an empty
-    // body.
+    // Use case: Without a missing handler, an unmatched path gets the default 404 with an empty body.
     try (var web = new Web()) {
       web.get("/exists", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -28,8 +27,8 @@ public class MissingHandlerTest extends BaseWebTest {
 
   @Test
   public void missingHandler_doesNotAffect405() throws Exception {
-    // Use case: The path matches a route but the method does not. The response is still 405 with Allow: GET and the
-    // missing handler does not run (no 418, no X-Missing-Handler header).
+    // Use case: A path that matches with the wrong method still returns 405 with an Allow header, and the missing
+    // handler doesn't run.
     try (var web = new Web()) {
       web.get("/x", (_, res) -> res.setStatus(200));
       web.missingHandler((_, res) -> {
@@ -48,8 +47,7 @@ public class MissingHandlerTest extends BaseWebTest {
 
   @Test
   public void missingHandler_invokedWhenNoRouteMatches() throws Exception {
-    // Use case: A custom missing handler replaces the default 404 for unmatched paths. GET /nope returns the handler's
-    // 410 and the handler sees the requested path.
+    // Use case: A custom missing handler replaces the default 404 for unmatched paths and sees the requested path.
     try (var web = new Web()) {
       web.get("/exists", (_, res) -> res.setStatus(200));
       web.missingHandler((req, res) -> {
@@ -102,8 +100,8 @@ public class MissingHandlerTest extends BaseWebTest {
 
   @Test
   public void missingHandler_runsAfterPrefixMiddlewares() throws Exception {
-    // Use case: A request under /api matches no route, and the /api prefix has middleware installed. The prefix
-    // middleware runs first and then the missing handler, so the 410 response carries both of their headers.
+    // Use case: For an unmatched path under a prefix, the prefix middleware runs before the missing handler and the
+    // response carries headers from both.
     try (var web = new Web()) {
       web.prefix("/api", child -> child.install((req, res, chain) -> {
         res.setHeader("X-Prefix-Middleware", "ran");

@@ -26,8 +26,7 @@ import static org.testng.Assert.*;
 public class CookieTransportTest extends BaseWebTest {
   @Test
   public void clearDeletesThreeCookies() throws Exception {
-    // Use case: The default browser token writer's clear() is called from a handler. The response sets the
-    // access_token, refresh_token and id_token cookies with Max-Age=0 so the browser deletes all three.
+    // Use case: Clearing with the default browser token writer expires all three token cookies.
     var writer = BrowserSettings.builder().build().tokenWriter();
 
     try (var web = new Web()) {
@@ -50,8 +49,7 @@ public class CookieTransportTest extends BaseWebTest {
 
   @Test
   public void writesSetsThreeCookies() throws Exception {
-    // Use case: The default browser token writer writes a Tokens value holding an access, refresh and ID token. The
-    // response sets the access_token, id_token and refresh_token cookies with the matching values.
+    // Use case: Writing tokens with the default browser token writer sets a cookie for each token with its value.
     var writer = BrowserSettings.builder().build().tokenWriter();
 
     try (var web = new Web()) {
@@ -74,8 +72,7 @@ public class CookieTransportTest extends BaseWebTest {
 
   @Test
   public void readsThreeTokensFromCookies() throws Exception {
-    // Use case: A request carries the access_token, refresh_token and id_token cookies. The default browser token
-    // reader returns a Tokens value with all three, echoed back by the handler as AT,RT,IT.
+    // Use case: The default browser token reader returns all three tokens from their cookies.
     var reader = BrowserSettings.builder().build().tokenReader();
 
     try (var web = new Web()) {

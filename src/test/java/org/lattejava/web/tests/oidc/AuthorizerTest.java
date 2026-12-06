@@ -23,40 +23,35 @@ public class AuthorizerTest {
 
   @Test
   public void emptyRolesRejected() {
-    // Use case: hasAnyRole and hasAllRoles are each called with a roles function but no role names. Both factories
-    // throw IllegalArgumentException instead of building an authorizer with nothing to check.
+    // Use case: Building either role authorizer with no role names throws IllegalArgumentException.
     assertThrows(IllegalArgumentException.class, () -> Authorizer.hasAnyRole(ROLES));
     assertThrows(IllegalArgumentException.class, () -> Authorizer.hasAllRoles(ROLES));
   }
 
   @Test
   public void hasAllRoles_allPresent_passes() {
-    // Use case: The JWT's roles are user and moderator, and hasAllRoles requires user and moderator. Every required
-    // role is present, so authorize returns true.
+    // Use case: An all-roles authorizer allows a JWT that has every required role.
     JWT jwt = JWT.builder().claim("roles", List.of("user", "moderator")).build();
     assertTrue(Authorizer.hasAllRoles(ROLES, "user", "moderator").authorize(null, jwt));
   }
 
   @Test
   public void hasAllRoles_missingOne_fails() {
-    // Use case: The JWT's roles are user and moderator, and hasAllRoles requires user and admin. The admin role is
-    // missing, so authorize returns false.
+    // Use case: An all-roles authorizer denies a JWT that's missing one of the required roles.
     JWT jwt = JWT.builder().claim("roles", List.of("user", "moderator")).build();
     assertFalse(Authorizer.hasAllRoles(ROLES, "user", "admin").authorize(null, jwt));
   }
 
   @Test
   public void hasAnyRole_atLeastOnePresent_passes() {
-    // Use case: The JWT's roles are user and moderator, and hasAnyRole accepts admin or moderator. One accepted role is
-    // present, so authorize returns true.
+    // Use case: An any-role authorizer allows a JWT that has at least one of the accepted roles.
     JWT jwt = JWT.builder().claim("roles", List.of("user", "moderator")).build();
     assertTrue(Authorizer.hasAnyRole(ROLES, "admin", "moderator").authorize(null, jwt));
   }
 
   @Test
   public void hasAnyRole_nonePresent_fails() {
-    // Use case: The JWT's roles are user and moderator, and hasAnyRole accepts only admin. None of the accepted roles
-    // is present, so authorize returns false.
+    // Use case: An any-role authorizer denies a JWT that has none of the accepted roles.
     JWT jwt = JWT.builder().claim("roles", List.of("user", "moderator")).build();
     assertFalse(Authorizer.hasAnyRole(ROLES, "admin").authorize(null, jwt));
   }

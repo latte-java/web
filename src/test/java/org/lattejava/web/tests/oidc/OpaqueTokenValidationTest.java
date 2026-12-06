@@ -47,8 +47,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test
   public void opaqueMode_audienceMatch_passesThroughToHandler() throws Exception {
-    // Use case: In opaque mode against a mock IdP, introspection reports the token active with an aud equal to the
-    // configured client id. The request reaches the handler and returns 200.
+    // Use case: An opaque token that introspection reports active for the configured client reaches the handler.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())
@@ -75,8 +74,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test
   public void opaqueMode_audienceMismatch_redirectsToLogin() throws Exception {
-    // Use case: In opaque mode against a mock IdP, introspection reports the token active but with an aud for some
-    // other client. On the same-site follow-up request (guard param present) the response is a 302 to /login.
+    // Use case: An opaque token that introspection reports active for a different client redirects to the login page.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())
@@ -105,8 +103,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test
   public void opaqueMode_inactiveToken_redirectsToLogin() throws Exception {
-    // Use case: In opaque mode against FusionAuth, a tampered access token fails introspection and there is no refresh
-    // token. On the same-site follow-up request (guard param present) the response is a 302 to /login.
+    // Use case: An opaque token that fails introspection, with no refresh token, redirects to the login page.
     try (var web = new Web()) {
       web.install(opaqueSessionEndpoints);
       web.prefix("/protected", p -> {
@@ -115,8 +112,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
-      // With no refresh token cookie the first hop is the SameSite cross-site interstitial; the guard param represents
-      // the browser's same-site follow-up, where the absence of a refresh token is final.
+      // The guard param stands in for the same-site follow-up, where a missing refresh token is final.
       HttpResponse<String> res = get("/protected/page?" + CSR_REDIRECT_PARAM + "=1", "access_token=tampered");
       assertEquals(res.statusCode(), 302);
       assertEquals(res.headers().firstValue("Location").orElse(null), "/login");
@@ -125,8 +121,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test
   public void opaqueMode_introspectReturns5xx_returns503() throws Exception {
-    // Use case: In opaque mode, the IdP's introspection endpoint answers 500. The protected page responds 503 instead
-    // of treating the user as logged out.
+    // Use case: An introspection server error in opaque mode returns 503 instead of treating the user as logged out.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())
@@ -153,8 +148,7 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test
   public void opaqueMode_validToken_passesThroughToHandler() throws Exception {
-    // Use case: In opaque mode against FusionAuth, an access token from a real login is validated through the
-    // introspection endpoint. The protected page returns 200.
+    // Use case: A real access token validated through introspection reaches the protected page.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
 
     try (var web = new Web()) {
@@ -172,8 +166,8 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void validateAccessTokenFalse_withoutIntrospectionEndpoint_throwsAtBuild() {
-    // Use case: validateAccessToken(false) with explicit endpoints and no introspection endpoint throws
-    // IllegalStateException when the config is built.
+    // Use case: Turning off access token validation without an introspection endpoint throws IllegalStateException at
+    // build time.
     OIDCConfig.builder()
               .authorizeEndpoint(URI.create("https://idp.example.com/authorize"))
               .tokenEndpoint(URI.create("https://idp.example.com/token"))

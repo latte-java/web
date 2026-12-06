@@ -16,8 +16,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_404OutsidePrefix_doesNotRunPrefixMiddlewares() throws Exception {
-    // Use case: A request for /other matches no route and falls outside the /api prefix. The response is 404, the root
-    // middleware runs, and the /api middleware does not.
+    // Use case: An unmatched path outside a prefix returns 404 and runs the root middleware but skips the prefix
+    // middleware.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -38,8 +38,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_405_doesNotRunAnyMiddlewares() throws Exception {
-    // Use case: A POST hits /api/users, which only has a GET route. The response is 405 and neither the root middleware
-    // nor the /api middleware runs.
+    // Use case: A method mismatch returns 405 without running any middleware.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -63,8 +62,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_canModifyResponseAfterHandler() throws Exception {
-    // Use case: A middleware sets a header after chain.next() returns. The handler's 200 response carries
-    // X-Post-Handler: yes.
+    // Use case: A middleware can set a response header after chain.next() returns.
     try (var web = new Web()) {
       web.install((req, res, chain) -> {
         chain.next(req, res);
@@ -82,8 +80,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_executionOrder_filteredGlobalThenPerRoute() throws Exception {
-    // Use case: A global FilteredMiddleware is scoped to /invalid and the request is for /test. The filtered middleware
-    // is skipped while the chain continues, so the order is g2, r1, r2, handler.
+    // Use case: A global FilteredMiddleware that doesn't match the path is skipped and the rest of the chain runs in
+    // order.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.get("/test",
@@ -117,8 +115,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_executionOrder_globalThenPerRoute() throws Exception {
-    // Use case: A route has two per-route middlewares and two global middlewares are installed. The globals run first
-    // in install order, then the per-route middlewares in argument order, then the handler: g1, g2, r1, r2, handler.
+    // Use case: Global middleware runs first in install order, then per-route middleware in argument order, then the
+    // handler.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.get("/test",
@@ -152,8 +150,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_executionOrder_perRouteThenGlobal() throws Exception {
-    // Use case: The route and its per-route middlewares are registered before the global middlewares are installed.
-    // Registration order doesn't matter: the globals still run first and the order is g1, g2, r1, r2, handler.
+    // Use case: Global middleware still runs before per-route middleware when the route is registered first.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.get("/test",
@@ -187,8 +184,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_installAfterRouteInSamePrefix_stillApplies() throws Exception {
-    // Use case: Inside a prefix block the route is registered before the middleware is installed. The middleware still
-    // runs ahead of the handler: api-mw, handler.
+    // Use case: Middleware installed in a prefix after its route is registered still runs before that route's handler.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> {
@@ -210,8 +206,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void middleware_installAfterStart_throws() {
-    // Use case: Calling install() after the server has started throws IllegalStateException because registration is
-    // locked.
+    // Use case: Calling install() after the server starts throws IllegalStateException.
     try (var web = new Web()) {
       web.start(PORT);
       web.install((req, res, chain) -> chain.next(req, res));
@@ -220,8 +215,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_installInsidePrefix_doesNotApplyOutside() throws Exception {
-    // Use case: A middleware installed inside the /api prefix runs for /api/users and is skipped for /other, giving
-    // api-mw, api-handler, other-handler.
+    // Use case: Middleware installed inside a prefix runs for routes in that prefix and is skipped for routes outside
+    // it.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> {
@@ -249,8 +244,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_installedGlobal_runsForAllRoutes() throws Exception {
-    // Use case: A middleware installed at the root runs once for each request to /a and /b, ahead of each handler:
-    // global, handler-a, global, handler-b.
+    // Use case: Middleware installed at the root runs ahead of the handler on every route.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -276,8 +270,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_multipleInstallCalls_appendInOrder() throws Exception {
-    // Use case: One install() call adds a single middleware and a second call adds two more. They run in the order they
-    // were added across both calls: first, second, third, handler.
+    // Use case: Middleware added across several install() calls runs in the order it was added.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install(
@@ -309,8 +302,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_multipleInstallsOnSamePrefix_preserveOrder() throws Exception {
-    // Use case: Two install() calls inside the same prefix block. The middlewares run in install order before the
-    // handler: a, b, handler.
+    // Use case: Multiple install() calls in one prefix run in install order before the handler.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> {
@@ -336,8 +328,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_nestedPrefix_outerRunsBeforeInner() throws Exception {
-    // Use case: Middlewares are installed at the root, on /api, and on the nested /api/v1 prefix. A request to
-    // /api/v1/users runs them from the outside in: root, api, v1, handler.
+    // Use case: Middleware on nested prefixes runs from the outermost prefix inward, then the handler.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -363,8 +354,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_noMiddlewares_stillWorks() throws Exception {
-    // Use case: With no middleware installed at all, a GET to a registered route still reaches the handler and returns
-    // 200.
+    // Use case: A route with no middleware installed still reaches its handler.
     try (var web = new Web()) {
       web.get("/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -389,8 +379,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_perRouteRunsAfterPrefix() throws Exception {
-    // Use case: A route inside a prefix has its own middleware and the prefix has one installed. The prefix middleware
-    // runs first: prefix, per-route, handler.
+    // Use case: Prefix middleware runs before a route's own middleware, then the handler.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> {
@@ -417,8 +406,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_perRoute_runsOnlyForThatRoute() throws Exception {
-    // Use case: A middleware is attached to the /a route only. It runs for /a and is skipped for /b: m, handler-a,
-    // handler-b.
+    // Use case: Per-route middleware runs only for the route it's attached to.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       Middleware m = (req, res, chain) -> {
@@ -444,8 +432,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_prefix404_runsPrefixMiddlewares() throws Exception {
-    // Use case: A request for /api/nothing is inside the /api prefix but matches no route. The response is 404 and the
-    // /api middleware still runs.
+    // Use case: An unmatched path inside a prefix returns 404 and still runs the prefix middleware.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> api.install((req, res, chain) -> {
@@ -462,8 +449,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_prefixBoundary_apixDoesNotMatchApiPrefix() throws Exception {
-    // Use case: The /api prefix matches on a segment boundary. A request to /apix reaches its handler without running
-    // the /api middleware.
+    // Use case: A prefix matches only on a segment boundary, so a path that merely starts with the same characters
+    // skips its middleware.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.prefix("/api", api -> api.install((req, res, chain) -> {
@@ -483,8 +470,7 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_seesPathParameters() throws Exception {
-    // Use case: A global middleware reads the id request attribute on a /users/{id} route. For /users/42 it sees 42, so
-    // path parameters are set before middleware runs.
+    // Use case: Path parameters are set as request attributes before middleware runs, so middleware can read them.
     try (var web = new Web()) {
       var captured = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -501,8 +487,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_shortCircuits_whenNextNotCalled() throws Exception {
-    // Use case: A middleware sets 401 and never calls chain.next(). The handler doesn't run and the client gets the 401
-    // instead of the handler's 200.
+    // Use case: A middleware that doesn't call chain.next() stops the request, and its response reaches the client in
+    // place of the handler's.
     try (var web = new Web()) {
       web.install((_, res, _) -> {
         res.setStatus(401);

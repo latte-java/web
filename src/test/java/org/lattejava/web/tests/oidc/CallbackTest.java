@@ -50,8 +50,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void blankCode_redirectsToLandingWithOIDCError() throws Exception {
-    // Use case: The IdP calls back with a matching state but an empty code parameter. The callback redirects 302 to the
-    // landing page with oidc_error=missing_code and its description.
+    // Use case: A callback with a valid state but an empty code redirects to the landing page with a missing-code
+    // error.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -63,9 +63,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void errorQueryParam_clearsCookies_redirectsToLanding_withOIDCErrorParam() throws Exception {
-    // Use case: The IdP calls back with error=access_denied because the user cancelled the login. The callback
-    // redirects 302 to the landing page with the error code and description passed through, and clears the
-    // access_token, id_token, refresh_token, oidc_state and oidc_return_to cookies with Max-Age=0.
+    // Use case: A callback carrying an IdP error redirects to the landing page with that error passed through and
+    // clears every auth and login-state cookie.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -84,8 +83,7 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void missingCodeQueryParam_redirectsToLandingWithOIDCError() throws Exception {
-    // Use case: The IdP calls back with a matching state but no code parameter at all. The callback redirects 302 to
-    // the landing page with oidc_error=missing_code and its description.
+    // Use case: A callback with a valid state but no code redirects to the landing page with a missing-code error.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -97,8 +95,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void missingStateCookie_redirectsToLandingWithOIDCError() throws Exception {
-    // Use case: The callback receives a state and a code but the browser sends no oidc_state cookie to compare against.
-    // The callback redirects 302 to the landing page with oidc_error=invalid_state.
+    // Use case: A callback without a state cookie to compare against redirects to the landing page with an
+    // invalid-state error.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -110,8 +108,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void stateCookieMismatch_redirectsToLandingWithOIDCError() throws Exception {
-    // Use case: The state query parameter differs from the value in the oidc_state cookie, as in a forged callback. The
-    // callback redirects 302 to the landing page with oidc_error=invalid_state.
+    // Use case: A callback whose state doesn't match the state cookie redirects to the landing page with an
+    // invalid-state error.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -123,9 +121,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void successfulCodeExchange_redirectsToReturnToCookie_whenSet() throws Exception {
-    // Use case: A real FusionAuth authorization code arrives with a matching state and an oidc_return_to cookie
-    // pointing at /dashboard. The code is exchanged, the access, id and refresh token cookies are set, and the 302 goes
-    // to the saved /dashboard URL.
+    // Use case: A successful code exchange sets the auth cookies and redirects to the URL saved in the return-to
+    // cookie.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -143,9 +140,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void successfulCodeExchange_setsAuthCookies_andRedirectsToPostLoginLanding() throws Exception {
-    // Use case: A real FusionAuth authorization code arrives with a matching state and no oidc_return_to cookie. The
-    // code is exchanged, the response sets an HttpOnly access_token, a readable id_token and an HttpOnly 30 day
-    // refresh_token cookie, and the 302 goes to the default landing page [/].
+    // Use case: A successful code exchange with no saved return-to URL sets the auth cookies and redirects to the
+    // default landing page.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -163,8 +159,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void tokenEndpointReturnsBadIDToken_redirectsWithInvalidIDTokenError() throws Exception {
-    // Use case: The token endpoint answers 200 but the id_token in the response is not a decodable JWT. The callback
-    // redirects 302 to the landing page with oidc_error=invalid_id_token.
+    // Use case: A token response with an undecodable ID token redirects to the landing page with an invalid-ID-token
+    // error.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())
@@ -186,8 +182,7 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void tokenEndpointReturnsMissingTokens_redirectsWithTokenExchangeFailedError() throws Exception {
-    // Use case: The token endpoint answers 200 with a body that has no access_token or id_token. The callback redirects
-    // 302 to the landing page with oidc_error=token_exchange_failed.
+    // Use case: A token response missing its tokens redirects to the landing page with a token-exchange-failed error.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())
@@ -209,8 +204,8 @@ public class CallbackTest extends BaseOIDCTest {
 
   @Test
   public void tokenEndpointReturnsNon2xx_redirectsWithTokenExchangeFailedError() throws Exception {
-    // Use case: The token endpoint rejects the code exchange with 400 invalid_request. The callback redirects 302 to
-    // the landing page with oidc_error=token_exchange_failed.
+    // Use case: A token endpoint that rejects the code exchange causes a redirect to the landing page with a
+    // token-exchange-failed error.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       var mockConfig = OIDCConfig.builder()
                                  .issuer(mock.issuer())

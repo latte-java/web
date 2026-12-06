@@ -15,37 +15,31 @@ import static org.testng.Assert.*;
 public class AuthenticatedTest extends BaseOIDCTest {
   @Test
   public void jwt_outsideProtectedRoute_throws() {
-    // Use case: OIDC.jwt() is called on a thread where no authentication middleware has bound a JWT. It throws
-    // UnauthenticatedException.
+    // Use case: Reading the JWT when no authentication middleware has bound one throws UnauthenticatedException.
     expectThrows(UnauthenticatedException.class, OIDC::jwt);
   }
 
   @Test
   public void optionalJWT_outsideProtectedRoute_isEmpty() {
-    // Use case: OIDC.optionalJWT() is called on a thread where no authentication middleware has bound a JWT. It returns
-    // an empty Optional instead of throwing.
+    // Use case: Reading the optional JWT when no authentication middleware has bound one returns empty.
     assertTrue(OIDC.optionalJWT().isEmpty());
   }
 
   @Test
   public void optionalUser_outsideProtectedRoute_isEmpty() {
-    // Use case: ssr.optionalUser() is called on a thread where no authentication middleware has bound a JWT. It returns
-    // an empty Optional instead of throwing.
+    // Use case: Reading the optional user when no authentication middleware has bound a JWT returns empty.
     assertTrue(ssr.optionalUser().isEmpty());
   }
 
   @Test
   public void user_outsideProtectedRoute_throws() {
-    // Use case: ssr.user() is called on a thread where no authentication middleware has bound a JWT. It throws
-    // UnauthenticatedException.
+    // Use case: Reading the user when no authentication middleware has bound a JWT throws UnauthenticatedException.
     expectThrows(UnauthenticatedException.class, ssr::user);
   }
 
   @Test
   public void validAccessToken_callsHandler_withTranslatedUser() throws Exception {
-    // Use case: A browser sends a real FusionAuth access token in the access_token cookie to a route behind
-    // ssr.authenticated(). The handler runs, ssr.user() returns the translated user (the JWT subject), and the response
-    // is 200 with the standard user's id as the body.
+    // Use case: A valid access token cookie reaches the handler, which can read the user translated from the JWT.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
 
     try (var web = new Web()) {

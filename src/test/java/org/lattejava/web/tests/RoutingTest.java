@@ -15,7 +15,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void delete() throws Exception {
-    // Use case: A route registered with delete() answers a DELETE request and the handler's 204 comes back.
+    // Use case: A route registered with delete() answers a DELETE request with the handler's status.
     try (var web = new Web()) {
       web.delete("/test", (_, res) -> res.setStatus(204));
       web.start(PORT);
@@ -27,7 +27,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void get() throws Exception {
-    // Use case: A route registered with get() answers a GET request and the handler's 200 comes back.
+    // Use case: A route registered with get() answers a GET request with the handler's status.
     try (var web = new Web()) {
       web.get("/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -39,7 +39,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void options() throws Exception {
-    // Use case: A route registered with options() answers an OPTIONS request and the handler's 206 comes back.
+    // Use case: A route registered with options() answers an OPTIONS request with the handler's status.
     try (var web = new Web()) {
       web.options("/test", (_, res) -> res.setStatus(206));
       web.start(PORT);
@@ -51,7 +51,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void patch() throws Exception {
-    // Use case: A route registered with patch() answers a PATCH request and the handler's 203 comes back.
+    // Use case: A route registered with patch() answers a PATCH request with the handler's status.
     try (var web = new Web()) {
       web.patch("/test", (_, res) -> res.setStatus(203));
       web.start(PORT);
@@ -63,7 +63,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void post() throws Exception {
-    // Use case: A route registered with post() answers a POST request and the handler's 201 comes back.
+    // Use case: A route registered with post() answers a POST request with the handler's status.
     try (var web = new Web()) {
       web.post("/test", (_, res) -> res.setStatus(201));
       web.start(PORT);
@@ -75,7 +75,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void prefix() throws Exception {
-    // Use case: A route registered as /users inside prefix("/api") is served at /api/users and returns 200.
+    // Use case: A route registered inside prefix() is served under the prefix path.
     try (var web = new Web()) {
       web.prefix("/api", r -> r.get("/users", (_, res) -> res.setStatus(200)));
       web.start(PORT);
@@ -87,8 +87,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void prefix_chaining() throws Exception {
-    // Use case: prefix() returns the parent Web, so a route chained after it is registered without the prefix. GET
-    // /api/users returns 200 and GET /health returns 204.
+    // Use case: prefix() returns the parent Web, so a route chained after it is registered without the prefix.
     try (var web = new Web()) {
       web.prefix("/api", r -> r.get("/users", (_, res) -> res.setStatus(200))).get("/health", (_, res) -> res.setStatus(204));
       web.start(PORT);
@@ -105,8 +104,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void prefix_nested() throws Exception {
-    // Use case: Prefixes nest. A route registered under /api and then /admin is served at /api/admin/stats and returns
-    // 200.
+    // Use case: Nested prefixes combine, so a route is served under both prefix paths in order.
     try (var web = new Web()) {
       web.prefix("/api", r -> r.prefix("/admin", r2 -> r2.get("/stats", (_, res) -> res.setStatus(200))));
       web.start(PORT);
@@ -118,8 +116,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void prefix_withPathParams() throws Exception {
-    // Use case: A path parameter in a prefixed route is still captured. GET /api/users/42 returns 200 and the handler
-    // reads id=42 from the request attributes.
+    // Use case: A path parameter in a prefixed route is captured into the request attributes.
     try (var web = new Web()) {
       web.prefix("/api", r -> r.get("/users/{id}", (req, res) -> {
         res.setStatus(200);
@@ -135,7 +132,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void put() throws Exception {
-    // Use case: A route registered with put() answers a PUT request and the handler's 202 comes back.
+    // Use case: A route registered with put() answers a PUT request with the handler's status.
     try (var web = new Web()) {
       web.put("/test", (_, res) -> res.setStatus(202));
       web.start(PORT);
@@ -147,7 +144,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_404_hasEmptyBody() throws Exception {
-    // Use case: A request for a path with no route gets a 404 with an empty body and Content-Length: 0.
+    // Use case: A request for an unrouted path returns 404 with an empty body and a zero Content-Length.
     try (var web = new Web()) {
       web.get("/exists", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -161,8 +158,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_405_aggregatesAllowedMethods() throws Exception {
-    // Use case: GET, PUT, and DELETE are registered separately on the same path. A POST to it returns 405 with an Allow
-    // header listing all three in registration order.
+    // Use case: A wrong-method request to a path with several separately registered methods returns 405 with an Allow
+    // header listing them in registration order.
     try (var web = new Web()) {
       web.get("/resource", (_, res) -> res.setStatus(200));
       web.put("/resource", (_, res) -> res.setStatus(200));
@@ -177,8 +174,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_405_hasEmptyBody() throws Exception {
-    // Use case: A request with the wrong method for a registered path gets a 405 with an empty body and Content-Length:
-    // 0.
+    // Use case: A wrong-method request to a registered path returns 405 with an empty body and a zero Content-Length.
     try (var web = new Web()) {
       web.get("/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -192,8 +188,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_backtrackingFromStaticDeadEnd() throws Exception {
-    // Use case: GET /users/new/posts starts down the static [new] branch, which only leads to /profile. The matcher
-    // backtracks to /users/{id}/posts and returns 200 with id=new.
+    // Use case: When a static branch matches a segment but dead-ends later, the matcher backtracks to the param branch
+    // and captures the segment.
     try (var web = new Web()) {
       web.get("/users/{id}/posts", (req, res) -> {
         res.setStatus(200);
@@ -210,9 +206,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_bothBranchesMethodMismatch_aggregatesAllow() throws Exception {
-    // Use case: The static route /users/new has GET and the param route /users/{id} has DELETE. A POST to /users/new
-    // matches both paths but neither method, so the response is 405 with an Allow header holding both methods, static
-    // branch first: "GET, DELETE".
+    // Use case: When a request path matches both a static and a param route but neither method, the response is 405
+    // with an Allow header listing both branches' methods, static branch first.
     try (var web = new Web()) {
       web.get("/users/new", (_, res) -> res.setStatus(200));
       web.delete("/users/{id}", (_, res) -> res.setStatus(204));
@@ -221,15 +216,14 @@ public class RoutingTest extends BaseWebTest {
       HttpResponse<String> response = send("POST", "/users/new");
       assertEquals(response.statusCode(), 405);
       String allow = response.headers().firstValue("Allow").orElse("");
-      // Must contain both methods — order is static-first, param-second
+      // The static branch's methods come before the param branch's
       assertEquals(allow, "GET, DELETE");
     }
   }
 
   @Test
   public void route_consecutiveSlashes() throws Exception {
-    // Use case: RFC 3986 allows empty segments, so /foo//bar has three segments [foo, "", bar]. A route registered with
-    // that path spec matches a request for the same path and returns 200.
+    // Use case: A path spec with an empty segment from consecutive slashes matches a request for the same path.
     try (var web = new Web()) {
       web.get("/foo//bar", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -241,13 +235,12 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_consecutiveSlashes_doNotMatchNormalizedPath() throws Exception {
-    // Use case: /foo//bar and /foo/bar are distinct routes because there is no implicit normalization. With only
-    // /foo//bar registered, GET /foo/bar returns 404.
+    // Use case: Consecutive slashes aren't normalized, so a request for the collapsed path doesn't match a route with
+    // an empty segment and returns 404.
     try (var web = new Web()) {
       web.get("/foo//bar", (_, res) -> res.setStatus(200));
       web.start(PORT);
 
-      // Request /foo/bar should NOT match /foo//bar
       HttpResponse<String> response = send("GET", "/foo/bar");
       assertEquals(response.statusCode(), 404);
     }
@@ -255,8 +248,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_duplicateMethodInList_isDeduplicated() throws Exception {
-    // Use case: Duplicate methods passed to route(), including one in a different case ("GET", "GET", "get"), are
-    // silently deduplicated to a single registration. Registration succeeds and GET returns 200.
+    // Use case: Duplicate methods passed to route(), regardless of case, collapse into a single registration and the
+    // route still answers.
     try (var web = new Web()) {
       web.route(java.util.List.of("GET", "GET", "get"), "/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -268,8 +261,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_literalBeatsParam() throws Exception {
-    // Use case: /users/{id} and /users/new are both registered for GET, with the param route first. GET /users/new
-    // reaches the literal route (X-Match: literal) regardless of registration order.
+    // Use case: A literal segment wins over a param segment for the same path regardless of registration order.
     try (var web = new Web()) {
       web.get("/users/{id}", (_, res) -> {
         res.setStatus(200);
@@ -289,8 +281,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_literalMethodMismatch_fallsThroughToParam() throws Exception {
-    // Use case: The static path /users/new matches the request path but only has GET. A POST falls through to the param
-    // route /users/{id}, which has POST, and returns 201 with id=new.
+    // Use case: When a literal route matches the path but not the method, matching falls through to a param route that
+    // has the method and captures the segment.
     try (var web = new Web()) {
       web.get("/users/new", (_, res) -> {
         res.setStatus(200);
@@ -312,13 +304,12 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_literalSegmentMatchesEncodedRequestPath() throws Exception {
-    // Use case: Request paths are never decoded before matching, so percent-encoded bytes stay part of the segment. GET
-    // /hello%20 has the segment "hello%20", which does not equal the registered literal "hello", and returns 404.
+    // Use case: Request paths aren't decoded before matching, so a percent-encoded character stays in the segment and a
+    // request that would match only after decoding returns 404.
     try (var web = new Web()) {
       web.get("/hello", (_, res) -> res.setStatus(200));
       web.start(PORT);
 
-      // Request /hello%20 — the trailing %20 is part of the segment, path becomes "hello%20" != "hello"
       HttpResponse<String> response = send("GET", "/hello%20");
       assertEquals(response.statusCode(), 404);
     }
@@ -326,7 +317,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_matchesMethod() throws Exception {
-    // Use case: A route registered through route() with the method list [GET] answers a GET request with 200.
+    // Use case: A route registered through route() answers a request with a listed method.
     try (var web = new Web()) {
       web.route(List.of("GET"), "/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -338,8 +329,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_methodsAreUpperCased() throws Exception {
-    // Use case: A lowercase method name passed to route() ("get") is upper-cased at registration, so a real GET request
-    // matches and returns 200.
+    // Use case: Lowercase method names passed to route() are upper-cased at registration, so real requests still match.
     try (var web = new Web()) {
       web.route(List.of("get"), "/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -351,8 +341,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_multipleMethodsOnSameRoute() throws Exception {
-    // Use case: A single route() call with GET and POST registers the handler for both verbs. A GET and a POST to /form
-    // each return 200.
+    // Use case: A single route() call with several methods registers the handler for each of them.
     try (var web = new Web()) {
       web.route(List.of("GET", "POST"), "/form", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -367,7 +356,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_noPathMatch_returns404() throws Exception {
-    // Use case: With only /test registered through route(), GET /other returns 404.
+    // Use case: A request for a path that no route() registration matches returns 404.
     try (var web = new Web()) {
       web.route(List.of("GET"), "/test", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -379,8 +368,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_pathParameter() throws Exception {
-    // Use case: A {id} segment registered through route() captures the matching request segment. GET /users/42 returns
-    // 200 and the handler reads id=42 from the request attributes.
+    // Use case: A parameter segment registered through route() captures the request segment as a request attribute.
     try (var web = new Web()) {
       web.route(List.of("GET"), "/users/{id}", (req, res) -> {
         res.setStatus(200);
@@ -396,8 +384,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_pathParameter_capturesEncodedValueVerbatim() throws Exception {
-    // Use case: The client sends a percent-encoded segment and the framework captures it as-is without decoding;
-    // decoding is the application's responsibility. GET /users/john%20doe gives the handler the id "john%20doe".
+    // Use case: A percent-encoded parameter segment is captured as-is, leaving decoding to the application.
     try (var web = new Web()) {
       web.get("/users/{id}", (req, res) -> {
         res.setStatus(200);
@@ -407,14 +394,14 @@ public class RoutingTest extends BaseWebTest {
 
       HttpResponse<String> response = send("GET", "/users/john%20doe");
       assertEquals(response.statusCode(), 200);
-      // Raw encoded form, NOT decoded to "john doe"
+      // Captured in its raw encoded form
       assertEquals(response.headers().firstValue("X-Captured-Id").orElse(null), "john%20doe");
     }
   }
 
   @Test
   public void route_rootPath() throws Exception {
-    // Use case: A route registered at "/" answers GET / with 200.
+    // Use case: A route registered at the root path answers a request for it.
     try (var web = new Web()) {
       web.get("/", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -426,8 +413,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_trailingSlashDistinct_bothRegistered() throws Exception {
-    // Use case: /foo and /foo/ are separate routes and both can be registered. Each request reaches its own handler:
-    // X-Match is no-slash for /foo and with-slash for /foo/.
+    // Use case: Paths with and without a trailing slash are separate routes, and each request reaches its own handler.
     try (var web = new Web()) {
       web.get("/foo", (_, res) -> {
         res.setStatus(200);
@@ -439,10 +425,12 @@ public class RoutingTest extends BaseWebTest {
       });
       web.start(PORT);
 
+      // The path without a trailing slash reaches its own handler
       HttpResponse<String> response1 = send("GET", "/foo");
       assertEquals(response1.statusCode(), 200);
       assertEquals(response1.headers().firstValue("X-Match").orElse(null), "no-slash");
 
+      // The path with a trailing slash reaches its own handler
       HttpResponse<String> response2 = send("GET", "/foo/");
       assertEquals(response2.statusCode(), 200);
       assertEquals(response2.headers().firstValue("X-Match").orElse(null), "with-slash");
@@ -451,7 +439,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_trailingSlashDistinct_withSlashMatches() throws Exception {
-    // Use case: With only /foo/ registered, GET /foo/ reaches that handler and returns 200 with X-Match: with-slash.
+    // Use case: With only the trailing-slash route registered, a request with the trailing slash reaches its handler.
     try (var web = new Web()) {
       web.get("/foo/", (_, res) -> {
         res.setStatus(200);
@@ -467,12 +455,11 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_trailingSlashDistinct_withoutSlashReturns404() throws Exception {
-    // Use case: With only /foo/ registered, GET /foo returns 404 because the trailing slash is significant.
+    // Use case: With only the trailing-slash route registered, a request without the trailing slash returns 404.
     try (var web = new Web()) {
       web.get("/foo/", (_, res) -> res.setStatus(200));
       web.start(PORT);
 
-      // Only /foo/ is registered; /foo should return 404
       HttpResponse<String> response = send("GET", "/foo");
       assertEquals(response.statusCode(), 404);
     }
@@ -480,8 +467,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_validComplexPath_succeeds() throws Exception {
-    // Use case: A path spec mixing a hyphen, a tilde, and two parameters in separate segments is accepted. GET
-    // /api-v1/~bob/posts/42/comments/99 returns 200 with postId=42 and commentId=99.
+    // Use case: A path spec mixing hyphens, tildes and several parameters matches and captures each parameter.
     try (var web = new Web()) {
       web.get("/api-v1/~bob/posts/{postId}/comments/{commentId}", (req, res) -> {
         res.setStatus(200);
@@ -499,8 +485,7 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_validSubDelims_succeeds() throws Exception {
-    // Use case: RFC 3986 sub-delimiters ($ and &) are legal in a literal segment. The route registers and a request for
-    // the same path returns 200.
+    // Use case: RFC 3986 sub-delimiters are legal in a literal segment, and a request for that path matches.
     try (var web = new Web()) {
       web.get("/path$with&sub-delims", (_, res) -> res.setStatus(200));
       web.start(PORT);
@@ -512,7 +497,8 @@ public class RoutingTest extends BaseWebTest {
 
   @Test
   public void route_wrongMethod_returns405() throws Exception {
-    // Use case: With only GET registered through route(), POST /test returns 405 with Allow: GET.
+    // Use case: A request with a method not registered through route() returns 405 with an Allow header listing the
+    // registered method.
     try (var web = new Web()) {
       web.route(List.of("GET"), "/test", (_, res) -> res.setStatus(200));
       web.start(PORT);

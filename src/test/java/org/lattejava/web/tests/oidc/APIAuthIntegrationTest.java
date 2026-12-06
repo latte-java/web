@@ -20,8 +20,8 @@ import static org.testng.Assert.*;
 public class APIAuthIntegrationTest extends BaseOIDCTest {
   @Test
   public void authenticatedAndAuthorized_reachesHandler() throws Exception {
-    // Use case: A real FusionAuth access token is sent as a Bearer token to a route behind api.authenticated() and an
-    // authorizer that checks the JWT subject against the logged-in user's id. Both pass and the handler returns 200.
+    // Use case: A real access token that passes both authentication and an authorizer checking its subject reaches the
+    // handler.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     OIDC<String> apiOIDC = apiOIDC();
 
@@ -39,8 +39,7 @@ public class APIAuthIntegrationTest extends BaseOIDCTest {
 
   @Test
   public void authenticatedButNotAuthorized_returns403() throws Exception {
-    // Use case: A real FusionAuth access token passes api.authenticated(), but the authorizer installed after it always
-    // denies. The response is 403 and the handler never runs.
+    // Use case: A real access token that authenticates but fails the authorizer gets 403 and the handler never runs.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     OIDC<String> apiOIDC = apiOIDC();
 

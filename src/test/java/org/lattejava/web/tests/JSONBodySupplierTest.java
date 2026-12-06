@@ -17,8 +17,7 @@ import static org.testng.Assert.*;
 public class JSONBodySupplierTest extends BaseWebTest {
   @Test
   public void jsonBodySupplier_emptyBody_skipsFunction() throws Exception {
-    // Use case: A POST with an empty body skips the JSON parse function entirely. The handler runs with a null body and
-    // returns 200 with X-Body-Null: true.
+    // Use case: An empty body skips the parse function and the handler runs with a null body.
     try (var web = new Web()) {
       web.post("/users", (_, res, user) -> {
         res.setStatus(200);
@@ -34,8 +33,7 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_ignoresUnknownFields_byDefault() throws Exception {
-    // Use case: The json library is lenient by default (@JSON(strict = false)): unknown keys are ignored, so the extra
-    // field does not cause a parse error and the response is 200.
+    // Use case: Unknown JSON fields are ignored by default, so the request parses and returns 200.
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> res.setStatus(200), BodySupplier.of(UserJSON::fromJSON));
       web.start(PORT);
@@ -50,8 +48,7 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_invalidJSON_returns400() throws Exception {
-    // Use case: Malformed JSON in the request body fails in the supplier. The response is 400 and the handler never
-    // runs (no X-Handler-Ran header).
+    // Use case: Malformed JSON fails in the supplier with a 400 and the handler never runs.
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> {
         // Handler should not be invoked
@@ -68,8 +65,7 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_parsesValidJSON() throws Exception {
-    // Use case: BodySupplier.of() wraps the generated fromJSON function. A valid JSON object is parsed into a User and
-    // the handler sees its name and age.
+    // Use case: BodySupplier.of() wraps a generated fromJSON function and hands the handler a parsed object.
     try (var web = new Web()) {
       web.post("/users", (_, res, user) -> {
         res.setStatus(200);
@@ -89,7 +85,7 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_typeMismatch_returns400() throws Exception {
-    // Use case: JSON is valid but doesn't match User's shape (array instead of object). The response is 400.
+    // Use case: Valid JSON that doesn't match the target type's shape returns 400.
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> res.setStatus(200), BodySupplier.of(UserJSON::fromJSON));
       web.start(PORT);

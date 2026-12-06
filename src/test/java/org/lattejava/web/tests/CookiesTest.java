@@ -26,18 +26,19 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void autoSecureBasedOnXForwardedProto() throws Exception {
-    // Use case: The Secure attribute follows the request's scheme. A plain HTTP request gets the cookie without Secure,
-    // and the same request with X-Forwarded-Proto: https gets it with Secure.
+    // Use case: The Secure attribute follows the request's scheme, including a scheme reported by X-Forwarded-Proto.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "dark").to(req, res));
       web.start(PORT);
 
       try (HttpClient client = HttpClient.newBuilder().build()) {
+        // A plain HTTP request gets a cookie without Secure.
         HttpRequest insecure = HttpRequest.newBuilder(URI.create(BASE_URL + "/set")).GET().build();
         HttpResponse<String> response1 = client.send(insecure, HttpResponse.BodyHandlers.ofString());
         assertFalse(getCookie(response1, "prefs").secure, "Secure should be false over plain http://localhost");
 
+        // A request forwarded from HTTPS gets a cookie with Secure.
         HttpRequest forwarded = HttpRequest.newBuilder(URI.create(BASE_URL + "/set"))
                                            .header("X-Forwarded-Proto", "https")
                                            .GET().build();
@@ -49,8 +50,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void clearEmitsMaxAgeZeroAndDefaultPath() throws Exception {
-    // Use case: Clearing a cookie writes a Set-Cookie with an empty value, Max-Age=0 and the default Path=/ so the
-    // browser drops it.
+    // Use case: Clearing a cookie writes an empty, immediately expiring cookie on the default path.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/clear", (req, res) -> cookies.clear("prefs").from(req, res));
@@ -67,8 +67,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void defaultAttributesAreApplied() throws Exception {
-    // Use case: A cookie written with no overrides is HttpOnly and SameSite=Strict and has no Max-Age, which makes it a
-    // session cookie.
+    // Use case: A cookie written with no overrides is HttpOnly, SameSite Strict and a session cookie with no Max-Age.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "dark").to(req, res));
@@ -84,7 +83,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void defaultPathIsSlash() throws Exception {
-    // Use case: A cookie written with no path override goes out with Path=/.
+    // Use case: A cookie written with no path override is scoped to the root path.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "dark").to(req, res));
@@ -98,8 +97,8 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedAADBoundToCookieName() throws Exception {
-    // Use case: The cookie name is bound into the encryption as additional authenticated data. A value encrypted as
-    // "prefs" and replayed under the name "session" fails with CookieIntegrityException reason DECRYPT_FAILED.
+    // Use case: The cookie name is bound into the encryption, so an encrypted value replayed under another name fails
+    // with DECRYPT_FAILED.
     Cookies cookies = Cookies.encryptionKeys(key(0x11));
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "secret").encrypted().to(req, res));
@@ -114,9 +113,11 @@ public class CookiesTest extends BaseWebTest {
       });
       web.start(PORT);
 
+      // Encrypt a value under one cookie name.
       HttpResponse<String> setResp = send("GET", "/set");
       String wire = getCookie(setResp, "prefs").value;
 
+      // Replaying it under a different name fails decryption.
       HttpResponse<String> echoResp = get("/read-session", "session=" + wire);
       assertEquals(echoResp.statusCode(), 418);
       assertEquals(echoResp.body(), "DECRYPT_FAILED");
@@ -125,9 +126,8 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedKeyRotation() throws Exception {
-    // Use case: Keys are rotated by listing the new key first and the old key after it. A cookie encrypted with key A
-    // still decrypts on a helper configured with keys B and A, and a helper that holds only key C fails with
-    // DECRYPT_FAILED.
+    // Use case: A cookie encrypted with an old key still decrypts when that key follows a newer one in the key list,
+    // and fails with DECRYPT_FAILED once the key is dropped.
     byte[] keyA = key(0x11);
     byte[] keyB = key(0x22);
     byte[] keyC = key(0x33);
@@ -154,12 +154,15 @@ public class CookiesTest extends BaseWebTest {
       });
       web.start(PORT);
 
+      // Encrypt a cookie with the old key.
       HttpResponse<String> setResp = send("GET", "/set");
       String wire = getCookie(setResp, "session").value;
 
+      // A helper with the new key first and the old key after it still decrypts it.
       HttpResponse<String> rotatedResp = get("/echo-rotated", "session=" + wire);
       assertEquals(rotatedResp.body(), "secret");
 
+      // A helper without the old key fails to decrypt it.
       HttpResponse<String> droppedResp = get("/echo-dropped", "session=" + wire);
       assertEquals(droppedResp.statusCode(), 418);
       assertEquals(droppedResp.body(), "DECRYPT_FAILED");
@@ -168,8 +171,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedOnNoKeysHelperThrows() {
-    // Use case: A helper from Cookies.newInstance() has no encryption keys. Calling encrypted() on a write or a read
-    // throws IllegalStateException saying the helper was not configured with encryption keys.
+    // Use case: encrypted() on a write or read from a helper with no encryption keys throws IllegalStateException.
     Cookies cookies = Cookies.newInstance();
     IllegalStateException writeEx = expectThrows(IllegalStateException.class,
         () -> cookies.write("session", "v").encrypted());
@@ -182,8 +184,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedReadMalformedNonBase64URL() throws Exception {
-    // Use case: An encrypted read of a cookie value that is not valid base64url throws CookieIntegrityException with
-    // reason MALFORMED.
+    // Use case: An encrypted read of a value that isn't valid base64url fails with MALFORMED.
     Cookies cookies = Cookies.encryptionKeys(key(0x11));
     try (var web = new Web()) {
       web.get("/echo", (req, res) -> {
@@ -205,8 +206,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedReadMalformedTooShort() throws Exception {
-    // Use case: The cookie value is valid base64url but decodes to only 27 bytes, too short to be an encrypted value.
-    // The encrypted read throws CookieIntegrityException with reason MALFORMED.
+    // Use case: An encrypted read of a valid base64url value too short to hold ciphertext fails with MALFORMED.
     Cookies cookies = Cookies.encryptionKeys(key(0x11));
     String tooShort = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[27]);
     try (var web = new Web()) {
@@ -229,8 +229,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedReadOfTamperedValueThrows() throws Exception {
-    // Use case: Someone flips one bit of an encrypted cookie's bytes. Reading it back throws CookieIntegrityException
-    // with reason DECRYPT_FAILED.
+    // Use case: An encrypted cookie with a single flipped bit fails to decrypt with DECRYPT_FAILED.
     Cookies cookies = Cookies.encryptionKeys(key(0x11));
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("session", "secret").encrypted().to(req, res));
@@ -245,13 +244,16 @@ public class CookiesTest extends BaseWebTest {
       });
       web.start(PORT);
 
+      // Write an encrypted cookie.
       HttpResponse<String> setResp = send("GET", "/set");
       String wire = getCookie(setResp, "session").value;
 
+      // Flip one bit in the ciphertext.
       byte[] raw = Base64.getUrlDecoder().decode(wire);
       raw[20] = (byte) (raw[20] ^ 0x01);
       String tampered = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
 
+      // Sending the tampered value back fails decryption.
       HttpResponse<String> echoResp = get("/echo", "session=" + tampered);
       assertEquals(echoResp.statusCode(), 418);
       assertEquals(echoResp.body(), "DECRYPT_FAILED");
@@ -260,8 +262,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptedRoundtrip() throws Exception {
-    // Use case: An encrypted write puts ciphertext on the wire, so the Set-Cookie value differs from the plaintext.
-    // Sending that value back and reading it encrypted returns the original "secret-value".
+    // Use case: A cookie written encrypted reads back as the original plaintext.
     Cookies cookies = Cookies.encryptionKeys(key(0x11));
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("session", "secret-value").encrypted().to(req, res));
@@ -272,11 +273,13 @@ public class CookiesTest extends BaseWebTest {
       });
       web.start(PORT);
 
+      // The value on the wire is ciphertext.
       HttpResponse<String> setResp = send("GET", "/set");
       Cookie cookie = getCookie(setResp, "session");
       assertNotNull(cookie);
       assertNotEquals(cookie.value, "secret-value", "Cookie value should be ciphertext, not plaintext");
 
+      // Sending the cookie back decrypts it to the original value.
       HttpResponse<String> echoResp = get("/echo", "session=" + cookie.value);
       assertEquals(echoResp.body(), "secret-value");
     }
@@ -284,8 +287,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptionKeysFromSecretKey() throws Exception {
-    // Use case: encryptionKeys accepts an AES SecretKey as well as raw key bytes. A value written encrypted with that
-    // helper reads back as the original plaintext.
+    // Use case: A helper built from an AES SecretKey encrypts a cookie that reads back as the original plaintext.
     SecretKeySpec sk = new SecretKeySpec(key(0x33), "AES");
     Cookies cookies = Cookies.encryptionKeys(sk);
     try (var web = new Web()) {
@@ -306,8 +308,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptionKeysRejectsNonAESSecretKey() {
-    // Use case: A SecretKey whose algorithm is HmacSHA256 throws IllegalArgumentException. The message names the
-    // required AES algorithm and the one that was given.
+    // Use case: A non-AES SecretKey throws IllegalArgumentException naming the required and given algorithms.
     SecretKey hmac = new SecretKeySpec(key(0x44), "HmacSHA256");
     IllegalArgumentException ex = expectThrows(IllegalArgumentException.class,
         () -> Cookies.encryptionKeys(hmac));
@@ -316,8 +317,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptionKeysRejectsWrongLength() {
-    // Use case: A 16 byte key throws IllegalArgumentException. The message says the key must be 32 bytes for AES-256
-    // and reports the length that was given.
+    // Use case: A raw key that isn't the AES-256 key length throws IllegalArgumentException reporting the given length.
     IllegalArgumentException ex = expectThrows(IllegalArgumentException.class,
         () -> Cookies.encryptionKeys(new byte[16]));
     assertEquals(ex.getMessage(), "Encryption key must be 32 bytes for AES-256: [16]");
@@ -325,8 +325,8 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void encryptionKeysRejectsZeroArgs() {
-    // Use case: encryptionKeys with no keys throws IllegalArgumentException, and the message points the caller to
-    // Cookies.newInstance for a helper without encryption.
+    // Use case: encryptionKeys() with no keys throws IllegalArgumentException pointing the caller to
+    // Cookies.newInstance.
     IllegalArgumentException ex = expectThrows(IllegalArgumentException.class,
         () -> Cookies.encryptionKeys(new byte[0][]));
     assertTrue(ex.getMessage().contains("Cookies.newInstance"),
@@ -335,8 +335,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void perCookieOverridesAreApplied() throws Exception {
-    // Use case: Each per-cookie setter shows up on the Set-Cookie header: Path=/app, Domain=example.com, Max-Age of 900
-    // seconds, HttpOnly off, Secure on and SameSite=Lax.
+    // Use case: Each per-cookie attribute setter overrides its default on the Set-Cookie header.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "dark")
@@ -362,7 +361,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void readReturnsNullWhenCookieAbsent() throws Exception {
-    // Use case: The request carries no Cookie header. Reading "prefs" returns null.
+    // Use case: Reading a cookie the request doesn't carry returns null.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/echo", (req, res) -> {
@@ -379,7 +378,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void readReturnsRawCookieValue() throws Exception {
-    // Use case: The request carries prefs=dark. A plain read returns the value as it was sent, "dark".
+    // Use case: A plain read returns the cookie value exactly as the request sent it.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/echo", (req, res) -> {
@@ -396,8 +395,7 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void writePlaintextRoundtrip() throws Exception {
-    // Use case: A plain write emits a Set-Cookie header whose value is the string that was given, "dark", with no
-    // encryption.
+    // Use case: A plain write sends the given value unencrypted in the Set-Cookie header.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("prefs", "dark").to(req, res));

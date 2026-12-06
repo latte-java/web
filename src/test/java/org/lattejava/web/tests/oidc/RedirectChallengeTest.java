@@ -32,8 +32,7 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void customForbiddenHandler_invoked() throws Exception {
-    // Use case: An authenticated user fails an authorized() check on an SSR profile built with a custom
-    // forbiddenHandler. The response is the handler's output: a 403 with the body "custom forbidden".
+    // Use case: A custom forbidden handler renders the response when an authenticated user fails authorization.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     var settings = BrowserSettings.builder()
                                   .forbiddenHandler((_, res) -> {
@@ -66,9 +65,8 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void unauthenticated_markerPresent_clearsAndRedirectsToLogin() throws Exception {
-    // Use case: An invalid access token arrives with the csroidcredirect guard marker already on the URL. The challenge
-    // skips the interstitial, returns a 302 to /login, and clears the access_token, refresh_token and id_token cookies
-    // with Max-Age=0.
+    // Use case: An invalid access token on a URL that already has the guard marker redirects to the login page and
+    // clears the token cookies.
     try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
       OIDC<?> mockSsr = OIDC.ssr(mockConfig(mock));
       web.prefix("/secured", p -> {
@@ -77,7 +75,7 @@ public class RedirectChallengeTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
-      // Send an invalid access token with the guard marker present — must redirect, not interstitial.
+      // With the guard marker present, an invalid token goes straight to the login redirect.
       HttpResponse<String> res = get("/secured/page?" + CSR_REDIRECT_PARAM + "=1", "access_token=bad");
       assertEquals(res.statusCode(), 302);
       assertEquals(res.headers().firstValue("Location").orElse(null), "/login");
@@ -93,8 +91,8 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void unauthenticated_noMarker_retryable_writesMetaRefreshInterstitial() throws Exception {
-    // Use case: An invalid access token arrives with no refresh token and no guard marker on the URL. The response is a
-    // 200 HTML interstitial with a meta-refresh whose URL carries csroidcredirect=1.
+    // Use case: An invalid access token with no refresh token and no guard marker gets an HTML meta-refresh
+    // interstitial that adds the marker.
     try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
       OIDC<?> mockSsr = OIDC.ssr(mockConfig(mock));
       web.prefix("/secured", p -> {
@@ -103,8 +101,7 @@ public class RedirectChallengeTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
-      // An invalid access token with no refresh token is retryable: the browser may simply have withheld the
-      // SameSite=Strict refresh cookie, so the challenge serves the interstitial instead of redirecting.
+      // The browser may have withheld the refresh cookie on a cross-site navigation, so this is retryable.
       HttpResponse<String> res = get("/secured/page", "access_token=bad");
       assertEquals(res.statusCode(), 200);
       assertTrue(res.headers().firstValue("Content-Type").orElse("").contains("text/html"),

@@ -22,8 +22,7 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void authorizerAllows_callsHandler() throws Exception {
-    // Use case: An authenticated API request hits a route whose authorizer always returns true. The handler runs and
-    // the response is 200.
+    // Use case: An authenticated request passes an authorizer that allows it and reaches the handler.
     try (var web = new Web()) {
       web.prefix("/api", p -> {
         p.install(api.authenticated());
@@ -38,7 +37,7 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void authorizerDenies_returns403() throws Exception {
-    // Use case: An authenticated API request hits a route whose authorizer always returns false. The response is 403.
+    // Use case: An authenticated request rejected by the authorizer returns 403.
     try (var web = new Web()) {
       web.prefix("/api", p -> {
         p.install(api.authenticated());
@@ -53,8 +52,7 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void authorizerReceivesRequestAndJWT() throws Exception {
-    // Use case: The authorizer only allows the request when it is handed a non-null JWT and a request whose path is
-    // /api/me. The 200 response shows both arguments were passed through.
+    // Use case: The authorizer receives both the request and the bound JWT, so a check on both allows the request.
     try (var web = new Web()) {
       web.prefix("/api", p -> {
         p.install(api.authenticated());
@@ -69,8 +67,7 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void layered_baselinePassesSubDenies_returns403() throws Exception {
-    // Use case: The /api prefix has an authorizer that allows and the nested /users prefix adds one that denies. A
-    // request to /api/users/list passes the outer check, fails the inner one, and gets 403.
+    // Use case: A request that passes the outer prefix's authorizer but fails a nested prefix's authorizer returns 403.
     try (var web = new Web()) {
       web.prefix("/api", apiPfx -> {
         apiPfx.install(api.authenticated());
@@ -88,8 +85,7 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void layered_bothPass_callsHandler() throws Exception {
-    // Use case: The /api prefix and the nested /users prefix each install an authorizer that allows. A request to
-    // /api/users/list passes both and the handler returns 200.
+    // Use case: A request that passes the authorizers on both an outer and a nested prefix reaches the handler.
     try (var web = new Web()) {
       web.prefix("/api", apiPfx -> {
         apiPfx.install(api.authenticated());
@@ -107,8 +103,8 @@ public class APIAuthorizedTest extends BaseOIDCTest {
 
   @Test
   public void noBoundJWT_returns401() throws Exception {
-    // Use case: api.authorized() is installed without api.authenticated() in front of it, so no JWT is bound to the
-    // request. Even with an authorizer that always allows, the response is 401.
+    // Use case: An authorizer installed without authentication in front of it returns 401 because no JWT is bound, even
+    // if it would allow.
     try (var web = new Web()) {
       web.prefix("/api", p -> {
         p.install(api.authorized((_, _) -> true));

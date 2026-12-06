@@ -20,9 +20,8 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void bodyHandler() throws Exception {
-    // Use case: A BodyHandler and a per-route middleware are both resolved from the injector. POST /users/2 with the
-    // body "Daniel" returns 201 and the middleware records the path in the audit log. A GET for the same user then
-    // returns "Hello, Daniel", so both handlers were wired to the same UserService.
+    // Use case: A BodyHandler and a per-route middleware are both resolved from the injector and share the same
+    // injected services.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .post("/users/{id}", web.inject(CreateUserHandler.class, CreateUserHandler::handle), STRING_SUPPLIER,
@@ -30,9 +29,11 @@ public class InjectorTest extends BaseWebTest {
          .get("/users/{id}", web.inject(UserHandler.class, UserHandler::handle))
          .start(PORT);
 
+      // Create a user through the injected body handler and audit middleware.
       assertEquals(sendWithBody("POST", "/users/2", "Daniel").statusCode(), 201);
       assertEquals(scope.get(AuditLog.class).paths(), List.of("/users/2"));
 
+      // Read the user back through a separate injected handler.
       HttpResponse<String> response = send("GET", "/users/2");
       assertEquals(response.statusCode(), 200);
       assertEquals(response.body(), "Hello, Daniel");
@@ -41,9 +42,7 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void controller() throws Exception {
-    // Use case: Two methods of one prototype-scoped controller class are bound to different routes. Each request builds
-    // a new controller (the instance counter goes from 0 to 1 to 2). The POST returns 201 and is audited, and the GET
-    // returns "Hello, Emily".
+    // Use case: One prototype-scoped controller serves two routes and is built fresh for each request.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .get("/users/{id}", web.inject(UserController.class, UserController::show))
@@ -51,13 +50,16 @@ public class InjectorTest extends BaseWebTest {
              web.inject(AuditMiddleware.class))
          .start(PORT);
 
+      // No controller exists until a request arrives.
       InstanceCounter counter = scope.get(InstanceCounter.class);
       assertEquals(counter.count(), 0);
 
+      // The create request builds a controller and is audited.
       assertEquals(sendWithBody("POST", "/users/3", "Emily").statusCode(), 201);
       assertEquals(counter.count(), 1);
       assertEquals(scope.get(AuditLog.class).paths(), List.of("/users/3"));
 
+      // The show request builds another controller and reads the created user.
       HttpResponse<String> response = send("GET", "/users/3");
       assertEquals(response.statusCode(), 200);
       assertEquals(response.body(), "Hello, Emily");
@@ -67,8 +69,8 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void handler() throws Exception {
-    // Use case: A Handler class resolved from the injector gets its Greeter and UserService through its constructor.
-    // GET /users/1 returns 200 with "Hello, Brian" and an unknown id returns the handler's 404.
+    // Use case: A Handler resolved from the injector gets its dependencies through its constructor and answers both
+    // known and unknown users.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .get("/users/{id}", web.inject(UserHandler.class, UserHandler::handle))
@@ -84,8 +86,7 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void handlerCreatedPerRequest() throws Exception {
-    // Use case: An injected handler is looked up from the injector on each request and never at registration. With a
-    // prototype-scoped handler the instance counter is 0 after start() and 2 after two requests.
+    // Use case: Registration doesn't build an injected handler. A prototype-scoped one is built once per request.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .get("/count", web.inject(CountingHandler.class, CountingHandler::handle))
@@ -102,8 +103,7 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void middleware() throws Exception {
-    // Use case: A Middleware class resolved from the injector is installed globally. The request still reaches the
-    // handler ("Hello, Brian"), the response carries X-Audited: true, and the audit log holds the request path.
+    // Use case: A globally installed Middleware from the injector runs and the request still reaches the handler.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .install(web.inject(AuditMiddleware.class))
@@ -120,8 +120,7 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void noInjector() {
-    // Use case: inject() is called on a Web that has no injector configured. Both the handler form and the middleware
-    // form throw IllegalStateException with a message containing "No injector configured".
+    // Use case: Both forms of inject() throw IllegalStateException on a Web with no injector configured.
     try (var web = new Web()) {
       IllegalStateException handlerEx = expectThrows(IllegalStateException.class,
           () -> web.inject(UserHandler.class, UserHandler::handle));
@@ -135,8 +134,7 @@ public class InjectorTest extends BaseWebTest {
 
   @Test
   public void prefix() throws Exception {
-    // Use case: A prefix child Web uses the injector configured on its parent. A handler injected through the child is
-    // served at /api/users/1 and returns "Hello, Brian".
+    // Use case: A prefix child uses its parent's injector to resolve injected handlers.
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .prefix("/api", api -> api.get("/users/{id}", api.inject(UserHandler.class, UserHandler::handle)))

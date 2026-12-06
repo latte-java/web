@@ -42,12 +42,11 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
    */
   @Test
   public void fullFlow_interstitialThenLogin_isAtMostTwoHops() throws Exception {
-    // Use case: A cross-site entry arrives with an invalid access token and no refresh token, and the refresh token is
-    // still missing on the follow-up. The first request gets the 200 meta-refresh interstitial, and replaying the URL
-    // from that tag gets a 302 to /login instead of a second interstitial.
+    // Use case: A cross-site entry whose refresh token never shows up gets one interstitial and then a login redirect,
+    // never a second interstitial.
     startProtectedServer();
 
-    // Hop 1: cross-site entry, refresh token withheld → interstitial.
+    // Hop 1: the cross-site entry has no refresh token and gets the interstitial.
     HttpResponse<String> hop1 = get("/protected/page", "access_token=tampered");
     assertEquals(hop1.statusCode(), 200);
     assertTrue(hop1.body().contains("http-equiv=\"refresh\""));
@@ -57,7 +56,7 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
     assertTrue(m.find(), "Could not find meta-refresh URL in: " + hop1.body());
     String followUp = m.group(1).substring(BASE_URL.length());
 
-    // Hop 2: same-site follow-up, refresh token still missing → terminal login redirect, NOT another interstitial.
+    // Hop 2: the same-site follow-up still has no refresh token and ends at the login redirect.
     HttpResponse<String> hop2 = get(followUp, "access_token=tampered");
     assertEquals(hop2.statusCode(), 302);
     assertEquals(hop2.headers().firstValue("Location").orElse(null), "/login");
@@ -70,14 +69,13 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
    */
   @Test
   public void guardParamPresent_noRefreshToken_doesNotLoop_fallsThroughToLogin() throws Exception {
-    // Use case: The request already carries the csroidcredirect guard parameter and still has no refresh token cookie,
-    // so the token is really gone. No second interstitial is served. The response is a 302 to /login that clears the
-    // access_token, id_token and refresh_token cookies.
+    // Use case: A request that already carries the guard parameter and still has no refresh token redirects to the
+    // login page and clears the token cookies instead of looping.
     startProtectedServer();
 
     HttpResponse<String> res = get("/protected/page?" + CSR_REDIRECT_PARAM + "=1", "access_token=tampered");
 
-    // No second interstitial — the loop is broken.
+    // No second interstitial is served, so the loop is broken.
     assertNotEquals(res.statusCode(), 200, "Guard param must prevent a second meta-refresh interstitial");
     assertFalse(res.body().contains("http-equiv=\"refresh\""), "Must not serve another meta-refresh, got: " + res.body());
 
@@ -93,14 +91,13 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
 
   @Test
   public void invalidAccessToken_noRefreshToken_firstRequest_writesMetaRefreshWithGuardParam() throws Exception {
-    // Use case: The first request to a protected page has an invalid access token and no refresh token cookie, as when
-    // SameSite=Strict withholds it on a cross-site navigation. The response is a 200 HTML page with no Location header
-    // and a meta-refresh pointing at the original URL plus ?csroidcredirect=1.
+    // Use case: An invalid access token with no refresh token cookie gets an HTML meta-refresh interstitial back to the
+    // same URL with the guard parameter added.
     startProtectedServer();
 
     HttpResponse<String> res = get("/protected/page", "access_token=tampered");
 
-    // Not a redirect — an interstitial HTML page that the browser re-navigates same-site.
+    // The response is an HTML interstitial that the browser re-navigates same-site.
     assertEquals(res.statusCode(), 200);
     assertTrue(res.headers().firstValue("Content-Type").orElse("").contains("text/html"),
         "Expected an HTML interstitial, got Content-Type [" + res.headers().firstValue("Content-Type").orElse("") + "]");
@@ -112,8 +109,7 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
 
   @Test
   public void metaRefresh_appendsGuardParam_whenURLAlreadyHasQueryString() throws Exception {
-    // Use case: The protected URL already has a query string (?foo=bar) when the interstitial is served. The
-    // meta-refresh URL keeps foo=bar and appends the guard parameter with & instead of a second ?.
+    // Use case: The interstitial keeps an existing query string and appends the guard parameter to it.
     startProtectedServer();
 
     HttpResponse<String> res = get("/protected/page?foo=bar", "access_token=tampered");
@@ -129,9 +125,8 @@ public class CrossSiteRefreshTest extends BaseOIDCTest {
    */
   @Test
   public void refreshTokenPresent_skipsInterstitial_attemptsRefreshDirectly() throws Exception {
-    // Use case: Both the access token and the refresh token cookies are present but invalid. Because a refresh token is
-    // visible the middleware tries the refresh directly, it fails, and the response is a 302 to /login with no
-    // meta-refresh interstitial.
+    // Use case: When a refresh token cookie is present the middleware skips the interstitial and refreshes directly, so
+    // a failed refresh redirects to the login page.
     startProtectedServer();
 
     HttpResponse<String> res = get("/protected/page", "access_token=tampered; refresh_token=tampered");

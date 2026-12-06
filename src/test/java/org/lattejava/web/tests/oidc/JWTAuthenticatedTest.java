@@ -16,9 +16,8 @@ import static org.testng.Assert.*;
 public class JWTAuthenticatedTest extends BaseOIDCTest {
   @Test
   public void invalidAccessToken_invalidRefreshToken_clearsAuthCookies_returns401() throws Exception {
-    // Use case: An SPA-profile API route receives tampered access and refresh token cookies. The response is a 401 with
-    // no Location header or return-to cookie, and the access_token, id_token and refresh_token cookies are cleared with
-    // Max-Age=0.
+    // Use case: A SPA request with invalid access and refresh tokens returns 401 without a redirect and clears the
+    // token cookies.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/api", p -> {
@@ -42,8 +41,7 @@ public class JWTAuthenticatedTest extends BaseOIDCTest {
 
   @Test
   public void noAccessTokenCookie_returns401() throws Exception {
-    // Use case: An SPA-profile API route is called with no cookies at all. The response is a 401 with no Location
-    // header and no return-to cookie.
+    // Use case: A SPA request with no cookies returns 401 without a redirect or a return-to cookie.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/api", p -> {
@@ -61,8 +59,7 @@ public class JWTAuthenticatedTest extends BaseOIDCTest {
 
   @Test
   public void validAccessToken_callsHandler_withTranslatedUser() throws Exception {
-    // Use case: A request carries a valid access token cookie from a real FusionAuth login. The handler runs and
-    // returns 200, and spa.user() yields the user translated from the JWT, here its subject (the standard user's id).
+    // Use case: A valid access token cookie reaches the handler, which can read the user translated from the JWT.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
 
     try (var web = new Web()) {
@@ -92,8 +89,8 @@ public class JWTAuthenticatedTest extends BaseOIDCTest {
 
   @Test
   public void validRefreshToken_refreshSucceeds_callsHandler() throws Exception {
-    // Use case: The access token cookie is tampered but the refresh token cookie is valid. The middleware refreshes the
-    // session, the handler returns 200, and a new access_token cookie is set.
+    // Use case: An invalid access token with a valid refresh token is refreshed, the handler runs, and a new access
+    // token cookie is set.
     Tokens tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.refreshToken());
 

@@ -55,11 +55,11 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void expiredAccessToken_validRefreshToken_refreshSucceeds_andSetsNewAccessTokenCookie() throws Exception {
-    // Use case: The fast app issues access tokens that live for one second, so after a two second wait the access token
-    // has expired while the refresh token is still valid. The protected page returns 200 and sets an access_token
-    // cookie that differs from the original.
+    // Use case: An expired access token with a valid refresh token is refreshed, the page loads, and a new access token
+    // cookie is set.
     Tokens tokens = fastFixture.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.refreshToken(), "fast app should issue a refresh token");
+    // Wait for the short-lived access token to expire.
     Thread.sleep(2000);
 
     try (var web = new Web()) {
@@ -81,9 +81,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void invalidAccessToken_invalidRefreshToken_clearsAuthCookies_redirectsToLogin() throws Exception {
-    // Use case: Both the access and refresh token cookies are tampered on an SSR-protected page. The response is a 302
-    // to /login with oidc_return_to set to the page URL, and the access_token, id_token and refresh_token cookies are
-    // cleared with Max-Age=0.
+    // Use case: Invalid access and refresh tokens redirect to the login page with the return-to URL saved and the token
+    // cookies cleared.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -105,9 +104,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void invalidAccessToken_noRefreshTokenCookie_clearsAuthCookies_redirectsToLogin() throws Exception {
-    // Use case: A tampered access token arrives with no refresh token cookie on the same-site follow-up request (guard
-    // param present), so no refresh is possible. The response is a 302 to /login with oidc_return_to set to the page
-    // URL without the guard param.
+    // Use case: An invalid access token with no refresh token on the same-site follow-up redirects to the login page,
+    // saving the return-to URL without the guard parameter.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -116,8 +114,7 @@ public class RefreshTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
-      // With no refresh token cookie the first hop is now the SameSite cross-site interstitial (covered by
-      // CrossSiteRefreshTest); the guard param represents the same-site follow-up where no refresh is possible.
+      // The guard param stands in for the same-site follow-up that comes after the cross-site interstitial.
       HttpResponse<String> res = get("/protected/page?csroidcredirect=1", "access_token=tampered");
       assertLoginRedirect(res);
     }
@@ -125,8 +122,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void rotationEnabled_refreshIssuesNewRefreshTokenCookie_withRefreshTokenMaxAge() throws Exception {
-    // Use case: The rotating app issues one-time-use refresh tokens. A refresh triggered by a tampered access token
-    // returns 200 and sets a refresh_token cookie with a new value, a 30 day Max-Age and HttpOnly.
+    // Use case: With refresh token rotation, a refresh sets a new HttpOnly refresh token cookie with the refresh token
+    // lifetime.
     Tokens tokens = rotatingFixture.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.refreshToken());
 
@@ -151,8 +148,7 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void successfulRefresh_setsNewIdTokenCookie() throws Exception {
-    // Use case: A tampered access token with a valid refresh token triggers a refresh. The page returns 200 and the
-    // response also sets a new id_token cookie, which is left readable by scripts (no HttpOnly).
+    // Use case: A successful refresh also sets a new ID token cookie that scripts can read.
     Tokens tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.idToken());
 
@@ -175,9 +171,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void tokenEndpointReturns5xx_clearsAuthCookies_redirectsToLogin() throws Exception {
-    // Use case: The IdP's token endpoint answers 500 during a refresh attempt. The response is a 302 to /login with
-    // oidc_return_to set to the page URL, and the access_token, id_token and refresh_token cookies are cleared with
-    // Max-Age=0.
+    // Use case: A token endpoint server error during refresh redirects to the login page with the return-to URL saved
+    // and the token cookies cleared.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       OIDC<JWT> mockOIDC = OIDC.ssr(OIDCConfig.builder()
                                               .issuer(mock.issuer())

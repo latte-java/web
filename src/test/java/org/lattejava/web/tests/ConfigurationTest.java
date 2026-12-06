@@ -23,16 +23,15 @@ public class ConfigurationTest {
 
   @Test
   public void constructorWithFileAndRequiredSettings() {
-    // Use case: A required setting that is present in the properties file satisfies the constructor's check.
-    // Construction succeeds and get() returns the file's value.
+    // Use case: A required setting present in a properties file passes the constructor's check and get() returns it.
     var config = new Configuration(List.of("config-test.required.in-file"), APP);
     assertEquals(config.get("config-test.required.in-file"), "ok");
   }
 
   @Test
   public void constructorWithRequiredSettingsErrorMessageListsMissing() {
-    // Use case: Two required settings are absent from every source. The IllegalStateException message names both
-    // missing keys.
+    // Use case: When several required settings are missing from every source, the IllegalStateException message names
+    // each missing key.
     try {
       new Configuration(List.of("config-test.required.absent.one", "config-test.required.absent.two"));
       fail("Expected IllegalStateException");
@@ -44,8 +43,7 @@ public class ConfigurationTest {
 
   @Test
   public void constructorWithRequiredSettingsOnly() {
-    // Use case: No files are given and the required setting comes from a system property. Construction succeeds and
-    // get() returns the property's value.
+    // Use case: A required setting set only as a system property passes the constructor's check and get() returns it.
     String key = "config-test.required.from-sysprop";
     System.setProperty(key, "ok");
     try {
@@ -64,8 +62,7 @@ public class ConfigurationTest {
 
   @Test
   public void constructorIgnoresNonExistentFile() {
-    // Use case: A properties file path that does not exist is skipped silently. Construction succeeds and a lookup
-    // returns null.
+    // Use case: A properties file that doesn't exist is skipped without error, and lookups return null.
     Path missing = PROJECT_DIR.resolve("does-not-exist.properties");
     assertFalse(Files.exists(missing), "Test assumes the file does not exist");
     var config = new Configuration(missing);
@@ -74,8 +71,7 @@ public class ConfigurationTest {
 
   @Test
   public void constructorReadsExistingFileAroundNonExistentFile() {
-    // Use case: A missing file listed ahead of a real one does not stop loading. The value from the existing file is
-    // still returned.
+    // Use case: A missing file listed before an existing one doesn't stop the existing file from loading.
     Path missing = PROJECT_DIR.resolve("does-not-exist.properties");
     assertFalse(Files.exists(missing), "Test assumes the file does not exist");
     var config = new Configuration(missing, APP);
@@ -84,8 +80,7 @@ public class ConfigurationTest {
 
   @Test
   public void getBigDecimalParsesValue() {
-    // Use case: A system property holds a decimal string with more digits than a double can carry. getBigDecimal()
-    // returns the exact BigDecimal.
+    // Use case: getBigDecimal() parses a value with more precision than a double into an exact BigDecimal.
     String key = "config-test.big-decimal";
     System.setProperty(key, "3.14159265358979323846");
     try {
@@ -112,8 +107,7 @@ public class ConfigurationTest {
 
   @Test
   public void getBigIntegerParsesValue() {
-    // Use case: A system property holds an integer string too large for a long. getBigInteger() returns the exact
-    // BigInteger.
+    // Use case: getBigInteger() parses a value too large for a long into an exact BigInteger.
     String key = "config-test.big-integer";
     System.setProperty(key, "12345678901234567890");
     try {
@@ -140,7 +134,7 @@ public class ConfigurationTest {
 
   @Test
   public void getBooleanParsesTrue() {
-    // Use case: A system property set to "true" comes back from getBoolean() as Boolean.TRUE.
+    // Use case: getBoolean() parses a true value into Boolean.TRUE.
     String key = "config-test.bool-true";
     System.setProperty(key, "true");
     try {
@@ -153,8 +147,7 @@ public class ConfigurationTest {
 
   @Test
   public void getBooleanReturnsDefaultWhenMissing() {
-    // Use case: getBoolean() with a default returns that default when no source has the key, for both a true and a
-    // false default.
+    // Use case: getBoolean() with a default returns that default, true or false, when no source has the key.
     var config = new Configuration();
     assertTrue(config.getBoolean("config-test.missing.bool", true));
     assertFalse(config.getBoolean("config-test.missing.bool", false));
@@ -169,8 +162,8 @@ public class ConfigurationTest {
 
   @Test
   public void getEnvVarOverridesSystemProperty() {
-    // Use case: PATH exists as an environment variable and is also set as a system property. get("PATH") returns the
-    // environment value because environment variables take precedence over system properties.
+    // Use case: When a key exists as both an environment variable and a system property, get() returns the environment
+    // variable's value.
     String envValue = System.getenv("PATH");
     assertNotNull(envValue, "Test assumes PATH env var is set");
     System.setProperty("PATH", "from-sysprop");
@@ -184,7 +177,7 @@ public class ConfigurationTest {
 
   @Test
   public void getIntegerParsesValue() {
-    // Use case: A system property set to "42" comes back from getInteger() as the Integer 42.
+    // Use case: getInteger() parses a numeric system property into an Integer.
     String key = "config-test.int";
     System.setProperty(key, "42");
     try {
@@ -211,7 +204,7 @@ public class ConfigurationTest {
 
   @Test
   public void getReadsFromEnvVarLiteralName() {
-    // Use case: A key that exactly matches an environment variable name (PATH) resolves to that variable's value.
+    // Use case: A key that exactly matches an environment variable name resolves to that variable's value.
     String envValue = System.getenv("PATH");
     assertNotNull(envValue, "Test assumes PATH env var is set");
     var config = new Configuration();
@@ -220,8 +213,8 @@ public class ConfigurationTest {
 
   @Test
   public void getReadsFromEnvVarNormalizedName() {
-    // Use case: The key "path" has no environment variable of its own. The lookup falls back to the normalized,
-    // upper-cased name PATH and returns that variable's value.
+    // Use case: A key with no environment variable of its own falls back to its normalized upper-case name and returns
+    // that variable's value.
     String envValue = System.getenv("PATH");
     assertNotNull(envValue, "Test assumes PATH env var is set");
     assertNull(System.getenv("path"), "Test assumes [path] is not a separate env var (case-sensitive systems)");
@@ -231,15 +224,14 @@ public class ConfigurationTest {
 
   @Test
   public void getReadsFromMultipleFilesEarlierWins() {
-    // Use case: A key defined in both properties files resolves to the value from the file listed first.
+    // Use case: A key defined in two properties files resolves to the value from the file listed first.
     var config = new Configuration(FIRST, SECOND);
     assertEquals(config.get("config-test.multi.shared"), "from-first");
   }
 
   @Test
   public void getReadsFromMultipleFilesFallsThroughToLater() {
-    // Use case: Each of two properties files defines a key the other lacks. Both keys resolve, so a key missing from
-    // the first file is found in the second.
+    // Use case: A key missing from the first properties file is found in a later one.
     var config = new Configuration(FIRST, SECOND);
     assertEquals(config.get("config-test.multi.only-first"), "from-first");
     assertEquals(config.get("config-test.multi.only-second"), "from-second");
@@ -281,8 +273,8 @@ public class ConfigurationTest {
 
   @Test
   public void getSystemPropertyOverridesFile() {
-    // Use case: The same key is set as a system property and defined in the properties file. get() returns the system
-    // property's value because system properties take precedence over files.
+    // Use case: When a key is set as a system property and defined in a properties file, get() returns the system
+    // property's value.
     String key = "config-test.precedence-sysprop-vs-file";
     System.setProperty(key, "from-sysprop");
     try {

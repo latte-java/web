@@ -22,12 +22,11 @@ import static org.testng.Assert.*;
 public class MultiClientTest extends BaseOIDCTest {
   @Test
   public void tokenForStandardApp_rejectedByFastApp() throws Exception {
-    // Use case: A user logs in against the standard app, so the resulting access token is audience-constrained to
-    // STANDARD_APP_ID. An API profile for the fast app (different client id, same issuer) rejects that bearer token
-    // with a 401.
+    // Use case: An access token issued to one client is rejected with 401 by an API profile for a different client on
+    // the same issuer.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
 
-    // Build an API profile for the FAST app — different clientId, same issuer.
+    // Build an API profile for the other client on the same issuer.
     OIDC<String> fastApi = OIDC.api(
         OIDCConfig.builder()
                   .issuer(STANDARD_ISSUER)
@@ -52,16 +51,16 @@ public class MultiClientTest extends BaseOIDCTest {
       try (var client = HttpClient.newHttpClient()) {
         res = client.send(req, HttpResponse.BodyHandlers.ofString());
       }
-      // A token minted for STANDARD_APP_ID fails introspection (or JWT audience check) against FAST_APP_ID config.
+      // The token fails introspection or the JWT audience check for the other client.
       assertEquals(res.statusCode(), 401);
     }
   }
 
   @Test
   public void twoProfilesSameIssuer_eachValidatesItsOwnToken() throws Exception {
-    // Use case: Tokens are minted for two different apps under the same issuer/tenant, and an SSR profile is configured
-    // for each app against that issuer. Each profile accepts its own app's access token cookie and returns 200 with the
-    // user's id.
+    // Use case: Two profiles for different clients on the same issuer each accept the access token issued to their own
+    // client.
+    // Log in to each app to get a token for each client.
     String standardToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     var fastFixture = new FusionAuthFixture(new WebTest(PORT), configFor(FAST_APP_ID));
     String fastToken = fastFixture.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
@@ -100,6 +99,7 @@ public class MultiClientTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
+      // Send each token to the route guarded by its own client's profile.
       HttpRequest standardReq = HttpRequest.newBuilder(URI.create(BASE_URL + "/standard/me"))
                                            .header("Cookie", "access_token=" + standardToken)
                                            .GET()

@@ -13,21 +13,19 @@ import static org.testng.Assert.*;
 public class ValidationTest {
 
   // -------------------------------------------------------------------------
-  // Path validation — registration throws IllegalArgumentException
+  // Path validation: registration throws IllegalArgumentException
   // -------------------------------------------------------------------------
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_blankMethodEntry_throws() {
-    // Use case: A method list containing a whitespace-only entry is rejected at registration with
-    // IllegalArgumentException.
+    // Use case: A method list with a whitespace-only entry throws IllegalArgumentException at registration.
     new Web().route(java.util.List.of("  "), "/test", (_, _) -> {
     });
   }
 
   @Test
   public void route_conflictingParamNames_throws() {
-    // Use case: /users/{id} is registered, then /users/{userId} tries to give the same segment position a different
-    // parameter name. The second registration throws IllegalStateException.
+    // Use case: Reusing a parameter position with a different name than an existing route throws IllegalStateException.
     var web = new Web();
     web.get("/users/{id}", (_, res) -> res.setStatus(200));
     try {
@@ -40,8 +38,7 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_duplicateParamNames_throws() {
-    // Use case: A path spec that uses the same parameter name twice (/users/{id}/posts/{id}) is rejected with
-    // IllegalArgumentException.
+    // Use case: A path spec that uses the same parameter name twice throws IllegalArgumentException.
     new Web().get("/users/{id}/posts/{id}", (_, _) -> {
     });
   }
@@ -62,7 +59,7 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_emptyParamName_throws() {
-    // Use case: A parameter with no name ({}) in the path spec is rejected with IllegalArgumentException.
+    // Use case: A parameter with an empty name in the path spec throws IllegalArgumentException.
     new Web().get("/users/{}", (_, _) -> {
     });
   }
@@ -76,44 +73,42 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_methodWithDigits_throws() {
-    // Use case: A method name containing a digit (GET1) is rejected with IllegalArgumentException.
+    // Use case: A method name containing a digit throws IllegalArgumentException.
     new Web().route(java.util.List.of("GET1"), "/test", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_methodWithInvalidChar_throws() {
-    // Use case: A method name containing punctuation (GET!) is rejected with IllegalArgumentException.
+    // Use case: A method name containing punctuation throws IllegalArgumentException.
     new Web().route(java.util.List.of("GET!"), "/test", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_methodWithWhitespace_throws() {
-    // Use case: A method name with a space inside it (GE T) is rejected with IllegalArgumentException.
+    // Use case: A method name with an inner space throws IllegalArgumentException.
     new Web().route(java.util.List.of("GE T"), "/test", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_mixedLiteralAndParam_throws() {
-    // Use case: A segment must be entirely literal or entirely a parameter. Mixing the two in one segment (foo{id}) is
-    // rejected with IllegalArgumentException.
+    // Use case: A segment that mixes literal text and a parameter throws IllegalArgumentException.
     new Web().get("/users/foo{id}", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_noLeadingSlash_throws() {
-    // Use case: A path spec that does not start with a slash (users) is rejected with IllegalArgumentException.
+    // Use case: A path spec without a leading slash throws IllegalArgumentException.
     new Web().get("users", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_nullMethodEntry_throws() {
-    // Use case: A method list containing a null entry is rejected with IllegalArgumentException rather than a
-    // NullPointerException.
+    // Use case: A method list with a null entry throws IllegalArgumentException.
     var list = new java.util.ArrayList<String>();
     list.add(null);
     new Web().route(list, "/test", (_, _) -> {
@@ -122,16 +117,14 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_paramNameStartsWithDigit_throws() {
-    // Use case: Parameter names follow Java identifier rules, so a name starting with a digit ({1abc}) is rejected with
-    // IllegalArgumentException.
+    // Use case: A parameter name starting with a digit isn't a Java identifier and throws IllegalArgumentException.
     new Web().get("/users/{1abc}", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_paramNameWithHyphen_throws() {
-    // Use case: Parameter names follow Java identifier rules, so a name containing a hyphen ({my-id}) is rejected with
-    // IllegalArgumentException.
+    // Use case: A parameter name containing a hyphen breaks Java identifier rules and throws IllegalArgumentException.
     new Web().get("/users/{my-id}", (_, _) -> {
     });
   }
@@ -142,15 +135,14 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_paramNameWithSpace_throws() {
-    // Use case: A parameter name padded with spaces ({ id }) is rejected with IllegalArgumentException. The name is not
-    // trimmed.
+    // Use case: A parameter name padded with spaces isn't trimmed and throws IllegalArgumentException.
     new Web().get("/users/{ id }", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_pathWithControlChar_throws() {
-    // Use case: A literal segment containing a control character (a tab) is rejected with IllegalArgumentException.
+    // Use case: A literal segment containing a control character throws IllegalArgumentException.
     new Web().get("/hello\tworld", (_, _) -> {
     });
   }
@@ -164,22 +156,22 @@ public class ValidationTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_percentInPathSpec_throws() {
-    // Use case: The PathParser rejects '%' in pathSpec (our allowed char set is RFC 3986 pchar minus '%'), so a
-    // percent-encoded path spec throws IllegalArgumentException.
+    // Use case: A percent-encoded path spec throws IllegalArgumentException because the percent sign isn't an allowed
+    // path character.
     new Web().get("/emoji/%F0%9F%98%80", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_unclosedParam_throws() {
-    // Use case: A parameter that is opened but never closed ({id) is rejected with IllegalArgumentException.
+    // Use case: A parameter opened without a closing brace throws IllegalArgumentException.
     new Web().get("/users/{id", (_, _) -> {
     });
   }
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void route_unopenedParam_throws() {
-    // Use case: A closing brace with no opening brace (id}) is rejected with IllegalArgumentException.
+    // Use case: A closing brace with no opening brace throws IllegalArgumentException.
     new Web().get("/users/id}", (_, _) -> {
     });
   }
