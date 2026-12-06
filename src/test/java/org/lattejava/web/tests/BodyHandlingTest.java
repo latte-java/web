@@ -20,10 +20,10 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_bodyVerbsHaveOverload() throws Exception {
-    // Body-handling overloads are provided only for POST, PUT, and PATCH per RFC 9110 guidance.
-    // GET, DELETE, and OPTIONS SHOULD NOT carry request bodies; use route() if you really need a
-    // body on those verbs. HEAD is handled entirely by the HTTP server (routed to GET, body
-    // stripped) and is never visible to the framework.
+    // Use case: Body-handling overloads are provided only for POST, PUT, and PATCH per RFC 9110 guidance. GET, DELETE,
+    // and OPTIONS SHOULD NOT carry request bodies; use route() if you really need a body on those verbs. HEAD is
+    // handled entirely by the HTTP server (routed to GET, body stripped) and is never visible to the framework. All
+    // three overloads register and a POST with a body returns 200.
     try (var web = new Web()) {
       BodyHandler<String> h = (_, res, _) -> res.setStatus(200);
       web.post("/b", h, STRING_SUPPLIER);
@@ -38,6 +38,8 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_handlerReceivesParsedBody() throws Exception {
+    // Use case: The value returned by the BodySupplier is handed to the BodyHandler as its third argument. A POST of
+    // "hello world" reaches the handler as that string, echoed back in headers with length 11.
     try (var web = new Web()) {
       BodyHandler<String> handler = (_, res, body) -> {
         res.setStatus(200);
@@ -57,6 +59,8 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_middlewareRunsBeforeSupplier() throws Exception {
+    // Use case: Per-route middleware runs before the body is parsed. The recorded order is middleware, then supplier,
+    // then the handler with the parsed body.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.post("/traced",
@@ -82,18 +86,22 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test(expectedExceptions = NullPointerException.class)
   public void body_nullHandler_throws() {
+    // Use case: Registering a body route with a null handler throws NullPointerException at registration.
     try (var _ = new Web().post("/x", null, STRING_SUPPLIER)) {
     }
   }
 
   @Test(expectedExceptions = NullPointerException.class)
   public void body_nullSupplier_throws() {
+    // Use case: Registering a body route with a null BodySupplier throws NullPointerException at registration.
     try (var _ = new Web().post("/x", (_, _, _) -> {}, (BodySupplier<String>) null)) {
     }
   }
 
   @Test
   public void body_pathParametersAvailable() throws Exception {
+    // Use case: A body route with a path parameter gets both. POST /users/42 gives the handler id=42 as a request
+    // attribute and the parsed body "user-data".
     try (var web = new Web()) {
       web.post("/users/{id}", (req, res, body) -> {
         res.setStatus(200);
@@ -111,7 +119,9 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_perRouteMiddlewareAfterSupplier() throws Exception {
-    // Verify that the middleware varargs still work when using the body-handler form
+    // Use case: The middleware varargs still work when using the body-handler form, following the supplier argument.
+    // The middleware wraps the handler: the headers it sets before and after chain.next() are on the response along
+    // with the handler's X-Body header.
     try (var web = new Web()) {
       web.post("/wrapped",
           (_, res, body) -> {
@@ -137,6 +147,8 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_routeMethod_acceptsMultipleVerbs() throws Exception {
+    // Use case: route() with a body handler and the method list [POST, PUT] registers both verbs. Each request returns
+    // 200 with its own method and parsed body echoed in headers.
     try (var web = new Web()) {
       web.route(List.of("POST", "PUT"), "/multi",
           (req, res, body) -> {
@@ -162,7 +174,8 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_route_escapeHatchForNonBodyVerbs() throws Exception {
-    // Developers who explicitly want a body on DELETE (or any non-standard verb) use route().
+    // Use case: Developers who explicitly want a body on DELETE (or any non-standard verb) use route(). A DELETE with a
+    // body reaches the handler with the body parsed and returns 200.
     try (var web = new Web()) {
       web.route(List.of("DELETE"), "/items/{id}",
           (_, res, body) -> {
@@ -181,7 +194,7 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_supplierException_propagatesToServer() throws Exception {
-    // If the supplier throws, the exception propagates to HTTPServer which returns 500.
+    // Use case: If the supplier throws a RuntimeException, the exception propagates to HTTPServer, which returns 500.
     try (var web = new Web()) {
       web.post("/boom", (_, res, _) -> res.setStatus(200), (_, _) -> {
         throw new RuntimeException("supplier failed");
@@ -195,8 +208,8 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_supplierReturnsNull_handlerCalledWithNullBody() throws Exception {
-    // A supplier returning null signals an empty (but valid) body; the handler is invoked with a null body and decides
-    // whether that is acceptable.
+    // Use case: A supplier returning null signals an empty (but valid) body. The handler is invoked with a null body
+    // and decides whether that is acceptable; here it returns 200 with X-Body-Null: true.
     try (var web = new Web()) {
       BodySupplier<String> emptySupplier = (_, _) -> null;
       web.post("/validated", (_, res, body) -> {
@@ -213,8 +226,9 @@ public class BodyHandlingTest extends BaseWebTest {
 
   @Test
   public void body_supplierThrowsHTTPException_renderedBySafetyNet() throws Exception {
-    // A supplier that throws an HTTPException is rendered by the framework's baseline safety net (its carried status and
-    // message) even when no ExceptionHandler is installed, and the handler is not invoked.
+    // Use case: A supplier that throws an HTTPException (here BadRequestException) is rendered by the framework's
+    // baseline safety net even when no ExceptionHandler is installed. The response is 400 with the exception's name and
+    // message as JSON, and the handler is not invoked.
     try (var web = new Web()) {
       BodySupplier<String> rejectingSupplier = (_, _) -> {
         throw new BadRequestException("body was rejected");

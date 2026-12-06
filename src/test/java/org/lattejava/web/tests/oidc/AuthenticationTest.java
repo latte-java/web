@@ -27,8 +27,9 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void api_cookieTransport_readsTokenFromCookie() throws Exception {
-    // A real FA access token, read from a cookie instead of the Authorization header.
-    // Demonstrates that swapping the TokenReader in APISettings supersedes the default header transport.
+    // Use case: APISettings is given the browser cookie TokenReader and TokenWriter, which supersede the default header
+    // transport. A real FusionAuth access token sent in the access_token cookie instead of the Authorization header is
+    // accepted, and the response is 200 with the standard user's id as the body.
     String accessToken = new FusionAuthFixture().login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     var cookieTransport = BrowserSettings.builder().build();
     var apiSettings = APISettings.builder()
@@ -68,6 +69,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void api_missingToken_returns401NoSetCookie() throws Exception {
+    // Use case: A request with no token hits a route behind the api profile's authenticated(). The response is 401 and
+    // carries no Set-Cookie headers, since the default API transport uses headers only.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       OIDCConfig config = OIDCConfig.builder()
                                     .issuer(mock.issuer())
@@ -92,6 +95,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void api_networkError_returns503NoSetCookie() throws Exception {
+    // Use case: The api profile introspects a bearer token and the IdP's introspection endpoint answers 500. The
+    // response is 503 and carries no Set-Cookie headers.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(500, "{\"error\":\"server_error\"}");
       // validateAccessToken=false so the non-JWT token reaches introspect; mock returns 5xx → NetworkError → 503.
@@ -125,6 +130,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void spa_missingToken_returns401() throws Exception {
+    // Use case: A request with no access_token cookie hits a route behind the spa profile's authenticated(). The SPA
+    // gets a 401 to handle itself rather than a redirect to the login page.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       OIDCConfig config = OIDCConfig.builder()
                                     .issuer(mock.issuer())
@@ -148,6 +155,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void spa_networkError_returns503() throws Exception {
+    // Use case: The spa profile introspects the access_token cookie and the IdP's introspection endpoint answers 500.
+    // The response is 503.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(500, "{\"error\":\"server_error\"}");
       // validateAccessToken=false so the non-JWT token reaches introspect; mock returns 5xx → NetworkError → 503.
@@ -180,6 +189,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void ssr_missingToken_redirectsToLogin() throws Exception {
+    // Use case: A request with no access_token cookie hits a page behind the ssr profile's authenticated(). The
+    // response is a 302 to /login, and an oidc_return_to cookie is set so the user can be sent back after logging in.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       OIDCConfig config = OIDCConfig.builder()
                                     .issuer(mock.issuer())
@@ -206,6 +217,8 @@ public class AuthenticationTest extends BaseWebTest {
 
   @Test
   public void ssr_networkError_returns503HTML() throws Exception {
+    // Use case: The ssr profile introspects the access_token cookie and the IdP's introspection endpoint answers 500.
+    // The response is 503 with a text/html body that mentions 503, since a browser is on the other end.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(500, "{\"error\":\"server_error\"}");
       // validateAccessToken=false so the non-JWT token reaches introspect; mock returns 5xx → NetworkError → 503 HTML.

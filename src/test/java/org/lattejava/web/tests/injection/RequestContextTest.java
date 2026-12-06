@@ -17,6 +17,8 @@ import static org.testng.Assert.*;
 public class RequestContextTest extends BaseWebTest {
   @Test
   public void handler() throws Exception {
+    // Use case: Inside a handler, RequestContext.request() and RequestContext.response() return the same objects the
+    // handler was passed. The handler answers 204 when they match and 500 otherwise.
     try (var web = new Web()) {
       web.get("/check", (req, res) -> res.setStatus(sameAs(req, res) ? 204 : 500))
          .start(PORT);
@@ -27,6 +29,9 @@ public class RequestContextTest extends BaseWebTest {
 
   @Test
   public void injected() throws Exception {
+    // Use case: The injector builds a handler whose constructor takes HTTPRequest and HTTPResponse. The injected
+    // objects are the ones for the current request, so GET /users/42 returns 200 with "Hello, 42" (the handler answers
+    // 500 if they differ from its arguments).
     try (var scope = BeanScope.builder().build(); var web = new Web()) {
       web.injector(scope::get)
          .get("/users/{id}", web.inject(InjectedRequestHandler.class, InjectedRequestHandler::handle))
@@ -40,6 +45,8 @@ public class RequestContextTest extends BaseWebTest {
 
   @Test
   public void middlewareAndMissingHandler() throws Exception {
+    // Use case: The request context is also bound while middleware and the missing handler run. For an unmatched path
+    // the middleware reports X-Bound: true and the missing handler returns 404 (it would return 500 if unbound).
     try (var web = new Web()) {
       web.install((req, res, chain) -> {
            res.setHeader("X-Bound", String.valueOf(sameAs(req, res)));
@@ -56,6 +63,8 @@ public class RequestContextTest extends BaseWebTest {
 
   @Test
   public void unbound() {
+    // Use case: RequestContext is read on a thread that is not handling a request. request() and response() throw
+    // IllegalStateException with messages saying no request or response is bound.
     IllegalStateException request = expectThrows(IllegalStateException.class, RequestContext::request);
     assertTrue(request.getMessage().contains("No request is bound"));
 

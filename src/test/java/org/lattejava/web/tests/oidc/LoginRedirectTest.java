@@ -16,6 +16,8 @@ import static org.testng.Assert.*;
 public class LoginRedirectTest extends BaseOIDCTest {
   @Test
   public void authorizeURL_codeChallenge_matchesSHA256OfState() throws Exception {
+    // Use case: GET /login sets the oidc_state cookie and redirects to the IdP. The code_challenge in the authorize URL
+    // equals the unpadded base64url SHA-256 digest of the state cookie value.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -37,6 +39,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_appendsIdpHintToAuthorizeURL_whenProvided() throws Exception {
+    // Use case: GET /login with an idp_hint query parameter returns a 302 whose authorize URL carries the same idp_hint
+    // value.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -52,6 +56,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_doesNotSetReturnToCookie_forAbsoluteURL() throws Exception {
+    // Use case: GET /login with return_to set to an absolute URL on another host (https://evil.com/). No oidc_return_to
+    // cookie is set, which blocks an open redirect after login.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -65,6 +71,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_doesNotSetReturnToCookie_forProtocolRelativeURL() throws Exception {
+    // Use case: GET /login with return_to set to a protocol-relative URL (//evil.com/path). No oidc_return_to cookie is
+    // set, which blocks an open redirect after login.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -78,6 +86,9 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_redirectsToAuthorizeURL_withRequiredParams() throws Exception {
+    // Use case: GET /login returns a 302 to the FusionAuth authorize endpoint with response_type=code, the client id,
+    // the /oidc/return redirect URI, the default scopes, code_challenge_method=S256, and state and code_challenge
+    // values.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -103,6 +114,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_setsReturnToCookie_forSafeRelativePath() throws Exception {
+    // Use case: GET /login with return_to set to a relative path on this site. The oidc_return_to cookie is set to that
+    // path.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -117,6 +130,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void loginPath_setsStateCookie_with44HexCharsAndTransientAttributes() throws Exception {
+    // Use case: GET /login sets an oidc_state cookie whose value is 44 lowercase hex characters. The cookie is
+    // HttpOnly, SameSite=Strict and has no Max-Age, so it lasts only for the browser session.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.start(PORT);
@@ -137,6 +152,8 @@ public class LoginRedirectTest extends BaseOIDCTest {
 
   @Test
   public void unauthenticatedRequest_redirectsToLoginPath_withReturnToCookie() throws Exception {
+    // Use case: A request with no cookies hits an SSR-protected page. The response is a 302 to /login with an
+    // oidc_return_to cookie holding the full original URL. The cookie is HttpOnly, SameSite=Strict and has no Max-Age.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {

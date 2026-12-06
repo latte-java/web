@@ -135,6 +135,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_accumulatesAcrossRedirects() {
+    // Use case: Three requests in a row each add a message without rendering: a redirecting POST, a redirecting GET
+    // (307) with type error, and a POST that returns 200. The next rendering GET shows all three grouped by type as
+    // info:One|info:Three|error:Two and the flash cookie is gone.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "One")
@@ -159,6 +162,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_duringRenderingGET_visibleButNotCarriedForward() {
+    // Use case: A GET handler adds a message and renders in the same request. The message shows up in that response
+    // body, no Set-Cookie is sent, and the following GET renders an empty body.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Now")
@@ -175,6 +180,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_groupsByType() {
+    // Use case: Three redirecting POSTs add error, success, then error messages. The cookie decodes to JSON with the
+    // messages grouped by type in first-seen order, and the rendering GET returns error:One|error:Three|success:Two and
+    // clears the cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "One")
@@ -202,6 +210,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_orderPreservedWithinRequest() {
+    // Use case: One handler adds two info messages before redirecting. The rendering GET returns them in the order they
+    // were added, info:One|info:Two.
     try (var _ = flashServer()) {
       new WebTest(PORT).post("/add-two")
                        .assertRedirect(302, "/page")
@@ -213,6 +223,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_specialCharactersRoundtrip() {
+    // Use case: A message and a type containing quotes, backslashes, a newline, non-ASCII text and JSON-looking
+    // fragments go through the cookie on a redirect. The rendering GET returns both exactly as they were added.
     try (var _ = flashServer()) {
       new WebTest(PORT).post("/add-special")
                        .assertRedirect(302, "/page")
@@ -224,6 +236,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_survivesMultipleRedirects() {
+    // Use case: A POST adds a message and the browser then follows two more redirects that don't touch the flash.
+    // Neither hop sends a Set-Cookie and the cookie value stays identical. The final rendering GET shows info:Saved!
+    // and clears the cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -248,6 +263,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void addMessage_survivesRedirect_consumedByGET() {
+    // Use case: The post-redirect-get flow. A POST adds a message and redirects with the flash cookie set. The GET
+    // returns 200 with info:Saved! and a Set-Cookie that clears the cookie. A second GET renders an empty body and
+    // sends no Set-Cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -270,6 +288,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void clear_discardsPendingMessages() {
+    // Use case: Two messages are pending in the cookie when a handler calls clear() and redirects. That response clears
+    // the cookie, and the following GET renders an empty body with no Set-Cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -294,6 +314,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_attributes() {
+    // Use case: The flash cookie written on a redirect is HttpOnly, SameSite=Lax, Path=/, has no Max-Age (a session
+    // cookie), and its value is unpadded Base64URL that decodes to {"messages":{"info":["Saved!"]}}.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -313,6 +335,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_handCrafted_isReadable() {
+    // Use case: A client sends a flash cookie built by hand as Base64URL JSON with two types. The GET renders
+    // info:Hi|info:There|error:Oops in the cookie's order and clears the cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withCookie("flash", encode("{\"messages\":{\"info\":[\"Hi\",\"There\"],\"error\":[\"Oops\"]}}"))
@@ -325,6 +349,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_handCrafted_nullsDropped() {
+    // Use case: A hand-crafted cookie holds null entries inside a list, a null list, and a list holding only null. The
+    // nulls and the emptied types are dropped and the GET renders just info:ok.
     try (var _ = flashServer()) {
       new WebTest(PORT).withCookie("flash", encode("{\"messages\":{\"info\":[null,\"ok\",null],\"error\":null,\"warn\":[null]}}"))
                        .get("/page")
@@ -334,6 +360,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_handCrafted_wrongShapes_treatedAsEmpty() {
+    // Use case: Hand-crafted cookies hold valid JSON in the wrong shape: non-string list entries, a type mapped to a
+    // string, number or object, messages that is an array, string or null, or a top-level array. Each one renders an
+    // empty body and the GET clears the cookie.
     try (var _ = flashServer()) {
       for (String json : List.of("{\"messages\":{\"info\":[1,\"ok\"]}}", "{\"messages\":{\"info\":[true]}}",
           "{\"messages\":{\"info\":[\"ok\",{\"a\":1}]}}", "{\"messages\":{\"info\":[\"ok\",[\"nested\"]]}}",
@@ -351,6 +380,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_invalidJSON_treatedAsEmpty() {
+    // Use case: The cookie is valid Base64URL but decodes to text that isn't JSON or to truncated JSON. The GET renders
+    // an empty body and clears the cookie.
     try (var _ = flashServer()) {
       for (String value : List.of(encode("not json"), encode("{\"messages\":{\"info\":[\"unterminated\"]}"))) {
         var tester = new WebTest(PORT);
@@ -365,6 +396,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_unreadable_clearedByGET() {
+    // Use case: The cookie value isn't valid Base64URL. A rendering GET treats it as no messages, returns an empty
+    // body, and clears the cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withCookie("flash", "not!valid!base64")
@@ -377,6 +410,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_unreadable_leftAloneByNonGET() {
+    // Use case: The cookie value isn't valid Base64URL and a POST that doesn't touch the flash returns 200. No
+    // Set-Cookie is sent and the bad cookie is left as is. The next rendering GET returns an empty body and clears it.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withCookie("flash", "not!valid!base64")
@@ -394,6 +429,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void cookie_unreadable_replacedWhenMessageAdded() {
+    // Use case: The cookie value isn't valid Base64URL and a POST adds a message and redirects. A fresh cookie replaces
+    // the unreadable one and the rendering GET returns info:Fresh.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withCookie("flash", "not!valid!base64")
@@ -412,6 +449,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void flash_messagesAreReadOnly() {
+    // Use case: A handler tries to modify what Flash hands back: put() on the messages() map, add() on a list inside
+    // that map, and add() on the messages(type) list. All three throw UnsupportedOperationException, which the handler
+    // reports with a 418.
     try (var web = new Web()) {
       web.install(new FlashMessages());
       web.get("/page", (req, res) -> {
@@ -442,6 +482,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void flash_perTypeAccessors() {
+    // Use case: A cookie carries info, error, and a warn list holding only null. messages() has the keys info|error,
+    // messages("error") returns Two|Three, hasMessages("error") is true, and warn reads as absent with an empty list. A
+    // request with no cookie gets empty collections and false from both hasMessages() forms.
     try (var web = new Web()) {
       web.install(new FlashMessages());
       web.get("/page", (req, res) -> {
@@ -476,6 +519,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void flash_rejectsNulls() {
+    // Use case: A null type or a null message passed to addMessage, a null type passed to messages(type) or
+    // hasMessages(type), and a null request passed to the Flash constructor each throw NullPointerException. The
+    // handler reports the four in-request rejections with a 418.
     try (var web = new Web()) {
       web.install(new FlashMessages());
       web.get("/page", (req, res) -> {
@@ -512,6 +558,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void flash_sharedWithinRequest() {
+    // Use case: Two separate Flash instances are created from the same request. A message added through the first is
+    // rendered by the second as info:First.
     try (var web = new Web()) {
       web.install(new FlashMessages());
       web.get("/page", (req, res) -> {
@@ -527,6 +575,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void flash_withoutMiddleware_readsButDoesNotPersist() {
+    // Use case: FlashMessages isn't installed. Flash still reads the incoming cookie and shows messages added during
+    // the request (info:Carried|info:Now), but no response sets or clears the cookie. A message added before a redirect
+    // is lost and a later GET still renders info:Carried.
     try (var web = new Web()) {
       web.get("/add-and-render", (req, res) -> {
         Flash flash = new Flash(req);
@@ -556,6 +607,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void get_addsWithoutRendering_stillConsumes() {
+    // Use case: A GET handler adds a message and returns 200 without writing a body. With no cookie the message is
+    // visible in that request, no Set-Cookie is sent, and nothing is stored. With a pending message the handler sees
+    // both, the response clears the cookie, and the next GET renders an empty body.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Dropped")
@@ -585,6 +639,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void get_noCookie_emitsNoHeaders() {
+    // Use case: A GET arrives with no flash cookie and the handler adds nothing. The response is a 200 with an empty
+    // body and no Set-Cookie header.
     try (var _ = flashServer()) {
       new WebTest(PORT).get("/page")
                        .assertStatus(200)
@@ -595,6 +651,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void get_uncommittedResponse_stillConsumes() {
+    // Use case: A message is pending and the GET handler reads it but writes no body, so the response isn't committed
+    // when the handler returns. The handler sees info:Saved!, hasMessages() is true, and the response still clears the
+    // cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -613,6 +672,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void handlerException_leavesCookieUntouched() {
+    // Use case: A message is pending and two handlers throw, a GET and a POST that added a message first.
+    // ExceptionHandler turns both into a 500 with no Set-Cookie, the cookie value is unchanged, and the next rendering
+    // GET shows only the original info:Saved!.
     try (var web = new Web()) {
       web.install(new ExceptionHandler(Map.of(RuntimeException.class, (_, res, _) -> res.setStatus(500))));
       web.install(new FlashMessages());
@@ -649,6 +711,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void jte_rendersMessages() {
+    // Use case: A JTE template renders the flash messages after a redirect. The body has one <li> per message with the
+    // type as the class, in insertion order, with the HTML in the message escaped. The cookie is cleared and a second
+    // GET renders an empty body.
     try (var web = new Web()) {
       var templates = new JTETemplates(Path.of("src/test/jte"));
       web.install(new FlashMessages());
@@ -674,6 +739,9 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void nonGET_doesNotConsume() {
+    // Use case: A POST that returns 200 adds a message, so the cookie is written without a redirect. A second POST that
+    // doesn't touch the flash sends no Set-Cookie and leaves the cookie value unchanged. The next GET renders
+    // info:Saved! and clears the cookie.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")
@@ -696,6 +764,8 @@ public class FlashMessagesTest extends BaseWebTest {
 
   @Test
   public void redirect_otherStatusesCarryForward() {
+    // Use case: A POST adds a message and redirects with a 303, which sets the cookie. A GET that answers with a 302
+    // sends no Set-Cookie and leaves the cookie in place. The GET that finally renders shows info:Saved!.
     try (var _ = flashServer()) {
       var tester = new WebTest(PORT);
       tester.withHeader("X-Message", "Saved!")

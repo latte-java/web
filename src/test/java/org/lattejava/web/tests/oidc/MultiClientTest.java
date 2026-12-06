@@ -22,7 +22,9 @@ import static org.testng.Assert.*;
 public class MultiClientTest extends BaseOIDCTest {
   @Test
   public void tokenForStandardApp_rejectedByFastApp() throws Exception {
-    // Login against the standard app — the resulting access token is audience-constrained to STANDARD_APP_ID.
+    // Use case: A user logs in against the standard app, so the resulting access token is audience-constrained to
+    // STANDARD_APP_ID. An API profile for the fast app (different client id, same issuer) rejects that bearer token
+    // with a 401.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
 
     // Build an API profile for the FAST app — different clientId, same issuer.
@@ -57,7 +59,9 @@ public class MultiClientTest extends BaseOIDCTest {
 
   @Test
   public void twoProfilesSameIssuer_eachValidatesItsOwnToken() throws Exception {
-    // Mints tokens for two different apps under the same issuer/tenant.
+    // Use case: Tokens are minted for two different apps under the same issuer/tenant, and an SSR profile is configured
+    // for each app against that issuer. Each profile accepts its own app's access token cookie and returns 200 with the
+    // user's id.
     String standardToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     var fastFixture = new FusionAuthFixture(new WebTest(PORT), configFor(FAST_APP_ID));
     String fastToken = fastFixture.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();

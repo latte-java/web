@@ -20,6 +20,9 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void cspOverload_addsHost() throws Exception {
+    // Use case: The CSP builder overload adds a host to style-src on top of the defaults. The header lists the default
+    // hosts followed by https://cdn.example.com, and upgrade-insecure-requests is still left out for a localhost
+    // request.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults()
                                  .contentSecurityPolicy(CSP.defaults()
@@ -40,6 +43,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void cspOverloadNullSuppresses() throws Exception {
+    // Use case: Passing a null CSP to the builder overload of contentSecurityPolicy removes the header. The response
+    // has no Content-Security-Policy.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults()
                                  .contentSecurityPolicy((CSP) null));
@@ -54,6 +59,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void nullSuppressesHeader() throws Exception {
+    // Use case: Setting strictTransportSecurity to null removes that one header. The response has no
+    // Strict-Transport-Security and still has X-Frame-Options: DENY.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults()
                                  .strictTransportSecurity(null));
@@ -70,6 +77,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void overridesHeaderValue() throws Exception {
+    // Use case: The string overload of contentSecurityPolicy replaces the default value. The response carries the
+    // custom policy verbatim and X-Frame-Options stays at the default DENY.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults()
                                  .contentSecurityPolicy("default-src 'self'; script-src 'self' 'nonce-xyz'"));
@@ -85,6 +94,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void csp_stripsUpgradeInsecureRequestsForLocalhost() throws Exception {
+    // Use case: A request to localhost with the default headers. The CSP omits upgrade-insecure-requests so local plain
+    // HTTP keeps working, and the rest of the policy, such as default-src 'self', is intact.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults());
       web.get("/x", (_, res) -> res.setStatus(200));
@@ -102,6 +113,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void csp_stripsUpgradeInsecureRequestsForLoopbackIP() throws Exception {
+    // Use case: A request addressed to 127.0.0.1 instead of localhost. The CSP omits upgrade-insecure-requests for the
+    // loopback IP as well and still contains default-src 'self'.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults());
       web.get("/x", (_, res) -> res.setStatus(200));
@@ -124,6 +137,9 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void defaults_emitsAllHeadersWithExpectedValues() throws Exception {
+    // Use case: SecurityHeaders.defaults() on a 200 response from localhost. All ten headers are present with their
+    // exact default values: HSTS, CSP, X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy,
+    // Permissions-Policy, and the three Cross-Origin policies.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults());
       web.get("/x", (_, res) -> res.setStatus(200));
@@ -148,6 +164,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void handlerCanOverrideHeader() throws Exception {
+    // Use case: A handler sets X-Frame-Options itself. Its SAMEORIGIN value reaches the client in place of the
+    // middleware default DENY.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults());
       web.get("/x", (_, res) -> {
@@ -163,6 +181,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void headersPresentOn404() throws Exception {
+    // Use case: A request matches no route. The 404 response still carries the security headers, checked here with
+    // X-Frame-Options and the default CSP.
     try (var web = new Web()) {
       web.install(SecurityHeaders.defaults());
       web.start(PORT);
@@ -177,6 +197,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void upstreamMiddlewareHeaderIsKept() throws Exception {
+    // Use case: A middleware installed ahead of SecurityHeaders sets its own value for all ten headers before calling
+    // the chain. SecurityHeaders leaves every one alone and the client receives the upstream values.
     try (var web = new Web()) {
       web.install((req, res, chain) -> {
         res.setHeader("Content-Security-Policy", "default-src 'none'");
@@ -211,6 +233,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void empty_emitsOnlyExplicitlySetHeader() throws Exception {
+    // Use case: SecurityHeaders.empty() with only X-Frame-Options set. The response has X-Frame-Options: SAMEORIGIN and
+    // no Content-Security-Policy, Strict-Transport-Security, or Referrer-Policy.
     try (var web = new Web()) {
       web.install(SecurityHeaders.empty().xFrameOptions("SAMEORIGIN"));
       web.get("/x", (_, res) -> res.setStatus(200));
@@ -229,6 +253,8 @@ public class SecurityHeadersTest extends BaseWebTest {
 
   @Test
   public void setterDoesNotMutateReceiver() throws Exception {
+    // Use case: SecurityHeaders is immutable. Calling xFrameOptions on the defaults returns a new instance, and
+    // installing the original still sends X-Frame-Options: DENY.
     SecurityHeaders base = SecurityHeaders.defaults();
     SecurityHeaders derived = base.xFrameOptions("SAMEORIGIN");
     assertNotSame(base, derived, "Setter must return a new instance");

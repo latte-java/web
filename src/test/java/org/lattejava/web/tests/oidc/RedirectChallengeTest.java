@@ -32,6 +32,8 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void customForbiddenHandler_invoked() throws Exception {
+    // Use case: An authenticated user fails an authorized() check on an SSR profile built with a custom
+    // forbiddenHandler. The response is the handler's output: a 403 with the body "custom forbidden".
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     var settings = BrowserSettings.builder()
                                   .forbiddenHandler((_, res) -> {
@@ -64,6 +66,9 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void unauthenticated_markerPresent_clearsAndRedirectsToLogin() throws Exception {
+    // Use case: An invalid access token arrives with the csroidcredirect guard marker already on the URL. The challenge
+    // skips the interstitial, returns a 302 to /login, and clears the access_token, refresh_token and id_token cookies
+    // with Max-Age=0.
     try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
       OIDC<?> mockSsr = OIDC.ssr(mockConfig(mock));
       web.prefix("/secured", p -> {
@@ -88,6 +93,8 @@ public class RedirectChallengeTest extends BaseOIDCTest {
 
   @Test
   public void unauthenticated_noMarker_retryable_writesMetaRefreshInterstitial() throws Exception {
+    // Use case: An invalid access token arrives with no refresh token and no guard marker on the URL. The response is a
+    // 200 HTML interstitial with a meta-refresh whose URL carries csroidcredirect=1.
     try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
       OIDC<?> mockSsr = OIDC.ssr(mockConfig(mock));
       web.prefix("/secured", p -> {

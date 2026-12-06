@@ -23,6 +23,8 @@ public class IntrospectTest extends BaseOIDCTest {
 
   @Test
   public void clientError_returns401() throws Exception {
+    // Use case: The introspection endpoint answers 400 for the bearer token. A 4xx is treated as an inactive token, so
+    // the API responds 401.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(400, "{\"error\":\"invalid_request\"}");
       assertEquals(introspectStatus(mock), 401);
@@ -31,11 +33,14 @@ public class IntrospectTest extends BaseOIDCTest {
 
   @Test
   public void garbageFAToken_returns401() throws Exception {
+    // Use case: A garbage bearer token is introspected against the real FusionAuth, which does not report it as active.
+    // The API responds 401.
     assertEquals(faIntrospectStatus("garbage.token.value"), 401);
   }
 
   @Test
   public void inactiveResponse_returns401() throws Exception {
+    // Use case: The introspection endpoint answers 200 with active:false for the bearer token. The API responds 401.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(200, "{\"active\":false}");
       assertEquals(introspectStatus(mock), 401);
@@ -44,6 +49,8 @@ public class IntrospectTest extends BaseOIDCTest {
 
   @Test
   public void serverError_returns503() throws Exception {
+    // Use case: The introspection endpoint answers 500 for the bearer token. A 5xx counts as the IdP being unavailable,
+    // so the API responds 503 instead of 401.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       mock.onIntrospectEndpoint(500, "{\"error\":\"server_error\"}");
       assertEquals(introspectStatus(mock), 503);
@@ -52,6 +59,8 @@ public class IntrospectTest extends BaseOIDCTest {
 
   @Test
   public void validFAToken_returns200() throws Exception {
+    // Use case: A real FusionAuth access token is introspected against FusionAuth with validateAccessToken=false.
+    // FusionAuth reports it active, validation proceeds, and the handler returns 200.
     String accessToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     assertEquals(faIntrospectStatus(accessToken), 200);
   }

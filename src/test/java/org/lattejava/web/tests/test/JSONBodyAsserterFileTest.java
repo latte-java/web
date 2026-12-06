@@ -39,6 +39,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyBooleanPlaceholder() {
+    // Use case: The expected file holds ${anyBoolean}. A JSON true and a JSON false both match, and the string "true"
+    // fails with an AssertionError.
     Path file = fixture("any-boolean.json");
 
     asserterFor("""
@@ -57,6 +59,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyInstantPlaceholder() {
+    // Use case: The expected file holds ${anyInstant}. A string that Instant.parse accepts matches, and a timestamp
+    // with a space in place of the T fails with an AssertionError.
     Path file = fixture("any-instant.json");
 
     asserterFor("""
@@ -72,7 +76,9 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyInstantRange() {
-    // ISO 8601 interval notation: slash separator, since instants contain colons.
+    // Use case: The expected file holds ${anyInstant:[start/end]}, which uses the ISO 8601 slash separator because
+    // instants contain colons. Instants inside the range and on either inclusive bound match, and instants one second
+    // outside either bound fail. A range with an open start matches any instant up to the end and fails after it.
     Path file = fixture("any-instant-range.json");
 
     asserterFor("""
@@ -111,6 +117,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyNumberPlaceholder() {
+    // Use case: The expected file holds ${anyNumber}. An integer and a decimal both match, and the string "42" fails
+    // with an AssertionError.
     Path file = fixture("any-number.json");
 
     asserterFor("""
@@ -129,6 +137,9 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyNumberRange() {
+    // Use case: The expected file holds ${anyNumber:[-10:100]}. Integers and decimals inside the range and on either
+    // inclusive bound match. Values outside the range and a string fail. A range with an open end, [0:], matches any
+    // non-negative number and fails for -1.
     Path file = fixture("any-number-range.json");
 
     asserterFor("""
@@ -176,6 +187,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyStringPlaceholder() {
+    // Use case: The expected file holds ${anyString}. A JSON string matches and a JSON number fails with an
+    // AssertionError.
     Path file = fixture("any-string.json");
 
     asserterFor("""
@@ -191,7 +204,9 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyStringRange() {
-    // The range bounds the string's length, inclusive on both ends.
+    // Use case: The expected file holds ${anyString:[2:5]}, where the range bounds the string's length and is inclusive
+    // on both ends. Strings of 2, 3 and 5 characters match. Strings of 1 and 6 characters and a number fail. A range
+    // with an open start, [:3], matches the empty string and fails for 4 characters.
     Path file = fixture("any-string-range.json");
 
     asserterFor("""
@@ -234,6 +249,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_anyUUIDPlaceholder() {
+    // Use case: The expected file holds ${anyUUID}. A random UUID string matches and a string that is not a UUID fails
+    // with an AssertionError.
     Path file = fixture("any-uuid.json");
 
     asserterFor("""
@@ -248,6 +265,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_arrayOrderIsAlwaysPositional() {
+    // Use case: equalToFile compares arrays by position even when unorderedArrays is true. A reversed array fails with
+    // an AssertionError and the same asserter passes once the body is in file order.
     Path file = fixture("array-order.json");
 
     // equalToFile ignores the unorderedArrays setting — order is part of the wire format.
@@ -265,6 +284,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_bootstrapEscapesLiteralDollarBrace() throws IOException {
+    // Use case: The expected file is missing and the response contains the literal text ${name}. The first call fails
+    // and generates the file with the text escaped as $${name}, and a second call against the generated file passes.
     Path file = SCRATCH_DIR.resolve("escaped.json");
     var asserter = asserterFor("""
         { "message": "Use ${name} to interpolate" }
@@ -282,6 +303,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_bootstrapOnCIFailsWithoutWriting() {
+    // Use case: The expected file is missing and the asserter reports that it runs on CI. equalToFile fails with an
+    // AssertionError and does not generate the file.
     Path file = SCRATCH_DIR.resolve("missing.json");
     var asserter = ciAsserterFor("""
         { "name": "Jane" }
@@ -294,7 +317,9 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_bootstrapWritesMissingFile() throws IOException {
-    // The parent directory does not exist either; bootstrap must create it.
+    // Use case: The expected file and its parent directory do not exist. Off CI, the first call fails with a message
+    // that contains the file path, creates the directory and writes the response as pretty-printed JSON with a 2-space
+    // indent and a trailing newline. A second call against the generated file passes.
     Path file = SCRATCH_DIR.resolve("golden").resolve("response.json");
     var asserter = asserterFor("""
         { "user": { "name": "Jane", "age": 33 } }
@@ -315,6 +340,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_embeddedSubstitutionInterpolates() {
+    // Use case: The expected file embeds a ${port} token inside a longer URL string. The supplied port value is
+    // interpolated into the string and the result matches the body.
     asserterFor("""
         { "url": "http://localhost:9012/" }
         """).equalToFile(fixture("embedded-substitution.json"), "port", 9012);
@@ -322,7 +349,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_escapedDollarBraceMatchesLiteral() {
-    // The $${ escape means the actual value must contain the literal text ${name}, not a substitution.
+    // Use case: The expected file contains the $${ escape. The body must hold the literal text ${name}, no substitution
+    // is looked up, and the assertion passes.
     asserterFor("""
         { "message": "Use ${name} to interpolate" }
         """).equalToFile(fixture("escaped-dollar-brace.json"));
@@ -330,6 +358,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_exactMatchPasses() {
+    // Use case: The expected file has no tokens and holds the same nested object as the body, covering a string, a
+    // number, a boolean, a null and an array. The assertion passes.
     asserterFor("""
         {
           "user": {
@@ -345,6 +375,7 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_extraFieldInActualFails() {
+    // Use case: The body has a field that the expected file lacks. equalToFile fails with an AssertionError.
     var asserter = asserterFor("""
         { "name": "Jane", "extra": 1 }
         """);
@@ -353,6 +384,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_failureMessageContainsFilePath() {
+    // Use case: The body differs from the expected file. The AssertionError message contains the path of the expected
+    // file.
     Path file = fixture("name.json");
     var asserter = asserterFor("""
         { "name": "Bob" }
@@ -362,6 +395,10 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_malformedRanges() {
+    // Use case: Each expected file holds a malformed placeholder. equalToFile fails with a message that describes the
+    // problem: a range without brackets, a range with both bounds empty, a minimum above the maximum, a negative string
+    // length bound, an instant range that uses a colon separator, an unparseable instant bound, a range on anyBoolean,
+    // and a parameterized placeholder embedded in a longer string.
     // Missing brackets.
     expectAssertionError(() -> asserterFor("{}").equalToFile(fixture("malformed/missing-brackets.json")),
         "Malformed range");
@@ -397,6 +434,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_missingFieldInActualFails() {
+    // Use case: The expected file has a name and an email and the body has only the name. equalToFile fails with an
+    // AssertionError.
     var asserter = asserterFor("""
         { "name": "Jane" }
         """);
@@ -405,6 +444,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_nonStringSubstitutionNameThrows() {
+    // Use case: The substitution varargs are name and value pairs. A name that is not a String (42) throws
+    // IllegalArgumentException.
     var asserter = asserterFor("""
         { "name": "Jane" }
         """);
@@ -413,6 +454,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_objectKeyOrderIgnored() {
+    // Use case: The body lists its keys in a different order than the expected file. Object key order is ignored and
+    // the assertion passes.
     asserterFor("""
         { "a": 1, "b": 2, "c": 3 }
         """).equalToFile(fixture("object-key-order.json"));
@@ -420,6 +463,7 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_oddSubstitutionCountThrows() {
+    // Use case: The substitution varargs hold a name with no value. The odd count throws IllegalArgumentException.
     var asserter = asserterFor("""
         { "name": "Jane" }
         """);
@@ -428,6 +472,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_placeholderFailsForJSONNull() {
+    // Use case: The expected file holds ${anyString} for id and the body has id set to null. A placeholder never
+    // matches JSON null, so equalToFile fails with an AssertionError.
     var asserter = asserterFor("""
         { "id": null }
         """);
@@ -436,14 +482,18 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_placeholderFailsForMissingKey() {
+    // Use case: The expected file holds ${anyString} for id and the body is an empty object. A placeholder does not
+    // match an absent key, so equalToFile fails with an AssertionError.
     var asserter = asserterFor("{}");
     expectThrows(AssertionError.class, () -> asserter.equalToFile(fixture("any-string-id.json")));
   }
 
   @Test
   public void equalToFile_regexPlaceholder() {
-    // The pattern runs to the trailing } of the node, so brace quantifiers are usable. The file contains the
-    // JSON-escaped form \\d, which the parser turns back into \d.
+    // Use case: The expected file holds ${regex:[a-z]{3}-\d{3}}. The pattern runs to the trailing } of the node, so
+    // brace quantifiers work, and the file's JSON-escaped \\d is read back as \d. A value that fits the pattern
+    // matches. A value that does not fit fails, and so does a value that only matches as a prefix, because the pattern
+    // must match the whole text.
     Path file = fixture("regex.json");
 
     asserterFor("""
@@ -464,6 +514,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_substitutionReplacesWholeNodeTyped() {
+    // Use case: Each string node in the expected file is exactly one substitution token. The node takes the JSON type
+    // of the supplied value, so a boolean, an int and a UUID match a JSON true, a number and a string.
     UUID id = UUID.randomUUID();
 
     // A string node that is exactly one token takes the JSON type of the supplied value.
@@ -478,6 +530,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_typeMismatchFails() {
+    // Use case: The expected file holds the number 1 and the body holds the string "1". equalToFile fails with an
+    // AssertionError.
     var asserter = asserterFor("""
         { "n": "1" }
         """);
@@ -486,6 +540,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_unknownTokenFails() {
+    // Use case: The expected file holds ${anyGuid}, which is neither a known placeholder nor a supplied substitution.
+    // equalToFile fails with a message that names the token.
     var asserter = asserterFor("""
         { "id": "abc" }
         """);
@@ -494,6 +550,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_unusedSubstitutionFails() {
+    // Use case: A substitution named orphan is supplied but the expected file never references it. equalToFile fails
+    // with a message that names the unused substitution.
     var asserter = asserterFor("""
         { "name": "Jane" }
         """);
@@ -502,6 +560,8 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_updateModeOnCIFailsWithoutWriting() throws IOException {
+    // Use case: The latte.web.json.update system property is set, the body differs from the expected file and the
+    // asserter reports that it runs on CI. equalToFile fails with an AssertionError and leaves the file unchanged.
     Path file = scratchCopy("update-mode-ci.json");
     String before = Files.readString(file);
     var asserter = ciAsserterFor("""
@@ -520,6 +580,9 @@ public class JSONBodyAsserterFileTest {
 
   @Test
   public void equalToFile_updateModeRewritesFilePreservingTokens() throws IOException {
+    // Use case: The latte.web.json.update system property is set off CI and the body differs from the expected file
+    // only in version. equalToFile passes and rewrites the file with the new version, while keeping the ${id} token,
+    // the ${anyInstant} placeholder and the ${port} template string that still match.
     UUID id = UUID.randomUUID();
     Path file = scratchCopy("update-mode.json");
     var asserter = asserterFor("""

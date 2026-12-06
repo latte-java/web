@@ -17,6 +17,8 @@ import static org.testng.Assert.*;
 public class JSONBodySupplierTest extends BaseWebTest {
   @Test
   public void jsonBodySupplier_emptyBody_skipsFunction() throws Exception {
+    // Use case: A POST with an empty body skips the JSON parse function entirely. The handler runs with a null body and
+    // returns 200 with X-Body-Null: true.
     try (var web = new Web()) {
       web.post("/users", (_, res, user) -> {
         res.setStatus(200);
@@ -32,8 +34,8 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_ignoresUnknownFields_byDefault() throws Exception {
-    // The json library is lenient by default (@JSON(strict = false)): unknown keys are ignored,
-    // so the extra field does not cause a parse error.
+    // Use case: The json library is lenient by default (@JSON(strict = false)): unknown keys are ignored, so the extra
+    // field does not cause a parse error and the response is 200.
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> res.setStatus(200), BodySupplier.of(UserJSON::fromJSON));
       web.start(PORT);
@@ -48,6 +50,8 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_invalidJSON_returns400() throws Exception {
+    // Use case: Malformed JSON in the request body fails in the supplier. The response is 400 and the handler never
+    // runs (no X-Handler-Ran header).
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> {
         // Handler should not be invoked
@@ -64,6 +68,8 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_parsesValidJSON() throws Exception {
+    // Use case: BodySupplier.of() wraps the generated fromJSON function. A valid JSON object is parsed into a User and
+    // the handler sees its name and age.
     try (var web = new Web()) {
       web.post("/users", (_, res, user) -> {
         res.setStatus(200);
@@ -83,7 +89,7 @@ public class JSONBodySupplierTest extends BaseWebTest {
 
   @Test
   public void jsonBodySupplier_typeMismatch_returns400() throws Exception {
-    // JSON is valid but doesn't match User's shape (array instead of object)
+    // Use case: JSON is valid but doesn't match User's shape (array instead of object). The response is 400.
     try (var web = new Web()) {
       web.post("/users", (_, res, _) -> res.setStatus(200), BodySupplier.of(UserJSON::fromJSON));
       web.start(PORT);

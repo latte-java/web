@@ -16,6 +16,8 @@ import static org.testng.Assert.*;
 public class RolesTest extends BaseOIDCTest {
   @Test
   public void customRoleExtractor_resolvesNestedRealmAccessRoles_forKeycloakApp() throws Exception {
+    // Use case: The Keycloak-style app puts roles under the nested realm_access.roles claim, and the config supplies a
+    // custom roleExtractor that reads them. An admin's token passes hasAnyRole("admin") and the page returns 200.
     var config = OIDCConfig.builder()
                            .issuer(STANDARD_ISSUER)
                            .clientId(KEYCLOAK_APP_ID)
@@ -49,11 +51,14 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void hasAllRoles_emptyVarargs_throws() {
+    // Use case: Calling hasAllRoles() with no role names throws IllegalArgumentException.
     ssr.hasAllRoles();
   }
 
   @Test
   public void hasAllRoles_userAndModerator_passesForUser() throws Exception {
+    // Use case: The standard user holds both the user and moderator roles. A page guarded by hasAllRoles("user",
+    // "moderator") returns 200.
     String token = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     try (var web = new Web()) {
       web.install(sessionEndpoints);
@@ -70,6 +75,8 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test
   public void hasAllRoles_userAndModerator_returns403ForAdmin() throws Exception {
+    // Use case: The admin user holds only the admin role. A page guarded by hasAllRoles("user", "moderator") returns
+    // 403 with the HTML body from the SSR forbiddenHandler.
     String token = FIXTURE.login(ADMIN_EMAIL, DEFAULT_PASSWORD).accessToken();
     try (var web = new Web()) {
       web.install(sessionEndpoints);
@@ -90,6 +97,8 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test
   public void hasAllRoles_withoutAuthenticatedUpstream_returns401() throws Exception {
+    // Use case: hasAllRoles is installed on the SPA profile with no authenticated() middleware ahead of it, and the
+    // request carries no token. The response is a 401.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -104,6 +113,7 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test
   public void hasAnyRole_admin_passesForAdmin() throws Exception {
+    // Use case: The admin user holds the admin role. A page guarded by hasAnyRole("admin") returns 200.
     String token = FIXTURE.login(ADMIN_EMAIL, DEFAULT_PASSWORD).accessToken();
     try (var web = new Web()) {
       web.install(sessionEndpoints);
@@ -120,6 +130,8 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test
   public void hasAnyRole_admin_returns403ForUser() throws Exception {
+    // Use case: The standard user holds the user and moderator roles but no admin role. A page guarded by
+    // hasAnyRole("admin") returns 403 with the HTML body from the SSR forbiddenHandler.
     String token = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).accessToken();
     try (var web = new Web()) {
       web.install(sessionEndpoints);
@@ -140,11 +152,14 @@ public class RolesTest extends BaseOIDCTest {
 
   @Test(expectedExceptions = IllegalArgumentException.class)
   public void hasAnyRole_emptyVarargs_throws() {
+    // Use case: Calling hasAnyRole() with no role names throws IllegalArgumentException.
     ssr.hasAnyRole();
   }
 
   @Test
   public void hasAnyRole_withoutAuthenticatedUpstream_returns401() throws Exception {
+    // Use case: hasAnyRole is installed on the SPA profile with no authenticated() middleware ahead of it, and the
+    // request carries no token. The response is a 401.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/admin", p -> {

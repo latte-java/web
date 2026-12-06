@@ -24,6 +24,8 @@ import static org.testng.Assert.*;
 public class HeaderTransportTest extends BaseWebTest {
   @Test
   public void clearIsNoOp() throws Exception {
+    // Use case: The default API token writer's clear() is called from a handler. Header transport has nothing to delete
+    // on the client, so the 200 response carries no Set-Cookie headers.
     var writer = APISettings.builder().build().tokenWriter();
 
     try (var web = new Web()) {
@@ -42,6 +44,9 @@ public class HeaderTransportTest extends BaseWebTest {
 
   @Test
   public void readsAccessTokenFromBearerHeader() throws Exception {
+    // Use case: A request carries Authorization: Bearer MY_ACCESS and X-Refresh-Token: MY_REFRESH. The default API
+    // token reader returns the access token with the Bearer prefix stripped and the refresh token, echoed back by the
+    // handler as MY_ACCESS,MY_REFRESH.
     var reader = APISettings.builder().build().tokenReader();
 
     try (var web = new Web()) {
@@ -69,6 +74,8 @@ public class HeaderTransportTest extends BaseWebTest {
 
   @Test
   public void writesSetsResponseHeaders() throws Exception {
+    // Use case: The default API token writer writes a Tokens value holding a new access and refresh token. The response
+    // carries them in the X-Access-Token and X-Refresh-Token headers.
     var writer = APISettings.builder().build().tokenWriter();
 
     try (var web = new Web()) {

@@ -32,6 +32,8 @@ public class SettingsTest {
 
   @Test
   public void apiSettings_customSupersedesDefaults() {
+    // Use case: APISettings built with a custom TokenReader and TokenWriter returns those exact instances in place of
+    // the defaults.
     TokenReader reader = req -> new Tokens(null, null, null, null);
     APISettings settings = APISettings.builder().tokenReader(reader).tokenWriter(NO_OP_WRITER).build();
     assertSame(settings.tokenReader(), reader);
@@ -40,6 +42,9 @@ public class SettingsTest {
 
   @Test
   public void apiSettings_defaultsToHeaderTransport() {
+    // Use case: APISettings built with no arguments uses the header transport. The reader takes the access token from
+    // Authorization: Bearer and the refresh token from X-Refresh-Token. The writer emits X-Access-Token and
+    // X-Refresh-Token response headers and no cookies.
     APISettings settings = APISettings.builder().build();
 
     // The default reader is the header transport: Authorization: Bearer plus X-Refresh-Token.
@@ -60,7 +65,8 @@ public class SettingsTest {
 
   @Test
   public void browserSettings_customSupersedesDefaults() {
-    // A browser profile may even use a header transport — the settings object does not care; it only holds the pair.
+    // Use case: BrowserSettings built with a custom TokenReader and TokenWriter returns those exact instances. A
+    // browser profile may even use a header transport. The settings object does not care; it only holds the pair.
     TokenReader reader = req -> new Tokens(null, null, null, null);
     BrowserSettings settings = BrowserSettings.builder().tokenReader(reader).tokenWriter(NO_OP_WRITER).build();
     assertSame(settings.tokenReader(), reader);
@@ -69,6 +75,8 @@ public class SettingsTest {
 
   @Test
   public void browserSettings_defaultsToCookieTransport() {
+    // Use case: BrowserSettings built with no arguments uses the cookie transport. The reader takes the tokens from the
+    // access_token, refresh_token and id_token cookies. The writer emits cookies and no X-Access-Token header.
     BrowserSettings settings = BrowserSettings.builder().build();
 
     // The default reader is the cookie transport over the standard three cookie names.
@@ -89,6 +97,8 @@ public class SettingsTest {
 
   @Test
   public void browserSettings_sessionDefaults() {
+    // Use case: Default BrowserSettings use /login, /oidc/return, /logout and /oidc/logout-return as the paths,
+    // oidc_state and oidc_return_to as the cookie names, and non-null forbidden and unavailable handlers.
     BrowserSettings settings = BrowserSettings.builder().build();
     assertEquals(settings.loginPath(), "/login");
     assertEquals(settings.callbackPath(), "/oidc/return");

@@ -37,6 +37,8 @@ public class OIDCTestFixtureTest extends BaseWebTest {
 
   @Test
   public void login_populatesAuthCookies() throws Exception {
+    // Use case: OIDCTestFixture.login() signs a user in against the real FusionAuth instance. Afterward the WebTest
+    // cookie jar holds non-blank access_token, id_token and refresh_token cookies.
     var webTest = new WebTest(PORT);
     var fixture = new OIDCTestFixture(webTest, oidcConfig);
 
@@ -56,6 +58,9 @@ public class OIDCTestFixtureTest extends BaseWebTest {
 
   @Test
   public void login_thenRequestProtectedRoute_succeeds() throws Exception {
+    // Use case: After OIDCTestFixture.login(), the same WebTest requests a route behind the SSR authenticated()
+    // middleware. The cookies from the login authenticate it, so it returns 200 with the user's id (the JWT subject) as
+    // the body.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -80,6 +85,8 @@ public class OIDCTestFixtureTest extends BaseWebTest {
 
   @Test
   public void logout_removesAuthCookies() throws Exception {
+    // Use case: A user logs in and then OIDCTestFixture.logout() is called. The access_token, id_token and
+    // refresh_token cookies are all gone from the WebTest cookie jar.
     var webTest = new WebTest(PORT);
     var fixture = new OIDCTestFixture(webTest, oidcConfig);
 
