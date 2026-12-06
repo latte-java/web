@@ -175,13 +175,24 @@ public class WebTestTest extends BaseWebTest {
   }
 
   @Test
-  public void url_parametersEncodeDistinctKeysAndValues() {
+  public void url_parametersSendKeyAndValue() {
     try (var _ = new Web().get("/echo", (req, res) -> res.getWriter().write(req.getQueryString())).start(PORT)) {
       var string = new StringBodyAsserter();
       new WebTest(PORT).withURLParameter("foo", "bar")
                        .withURLParameter("one", "two")
                        .get("/echo")
                        .assertBodyAs(string, s -> s.equalTo("foo=bar&one=two"));
+    }
+  }
+
+  @Test
+  public void url_specialCharactersAreEncoded() {
+    try (var _ = new Web().get("/echo", (req, res) -> res.getWriter().write(req.getQueryString())).start(PORT)) {
+      var string = new StringBodyAsserter();
+      new WebTest(PORT).withURLParameter("k 1", "a&b=c")
+                       .withURLParameter("u", "é")
+                       .get("/echo")
+                       .assertBodyAs(string, s -> s.equalTo("k+1=a%26b%3Dc&u=%C3%A9"));
     }
   }
 }
