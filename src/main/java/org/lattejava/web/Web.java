@@ -16,17 +16,17 @@ import org.lattejava.web.internal.*;
  * @author Brian Pontarelli
  */
 @SuppressWarnings("UnusedReturnValue")
-public class Web implements AutoCloseable {
+public class Web implements AutoCloseable, Configurable<Web> {
   private static final System.Logger LOG = System.getLogger(Web.class.getName());
   private final boolean isChild;
   private final MiddlewareTrie middlewareTrie;
   private final String pathPrefix;
+  private final HTTPServer server = new HTTPServer();
   private final List<Runnable> shutdownTasks = new ArrayList<>();
   private final AtomicBoolean started;
   private final RouteTrie trie;
-  private Path baseDir;
+  private Injector injector;
   private Handler missingHandler;
-  private HTTPServer server;
   private Thread shutdownHook;
 
   public Web() {
@@ -37,16 +37,18 @@ public class Web implements AutoCloseable {
     this.middlewareTrie = new MiddlewareTrie();
   }
 
-  private Web(String pathPrefix, RouteTrie trie, AtomicBoolean started, MiddlewareTrie middlewareTrie) {
+  private Web(String pathPrefix, RouteTrie trie, AtomicBoolean started, MiddlewareTrie middlewareTrie, Injector injector) {
     this.isChild = true;
     this.pathPrefix = pathPrefix;
     this.trie = trie;
     this.started = started;
     this.middlewareTrie = middlewareTrie;
+    this.injector = injector;
   }
 
   /**
-   * Adds a shutdown hook that runs the given task when the JVM shuts down.
+   * Adds a task that runs after the server is shut down, whether by {@link #close()} or by the JVM shutdown hook that
+   * {@link #start(int)} registers. Tasks run in the order they were added.
    *
    * @param task The task to run.
    * @return This Web instance for chaining.
@@ -58,8 +60,8 @@ public class Web implements AutoCloseable {
   }
 
   /**
-   * Sets the base directory for this Web's HTTP context. If not called, the default from the underlying HTTP server is
-   * used (typically the current working directory).
+   * Sets the base directory for this Web's HTTP context. If not called, then {@code .} is used. Static files served by
+   * {@link #files(String)} and the {@link Messages} directory are resolved under it.
    *
    * @param baseDir The base directory for file resolution.
    * @return This Web instance for chaining.
@@ -69,13 +71,13 @@ public class Web implements AutoCloseable {
     if (started.get()) {
       throw new IllegalStateException("Cannot set baseDir after Web has been started");
     }
-    Objects.requireNonNull(baseDir, "baseDir must not be null");
-    this.baseDir = baseDir;
-    return this;
+    return withBaseDir(baseDir);
   }
 
   /**
-   * Shuts down the server and removes the JVM shutdown hook.
+   * Shuts down the server, runs the shutdown tasks, and removes the JVM shutdown hook.
+   *
+   * @throws IllegalStateException if called on a prefix child Web.
    */
   public void close() {
     if (isChild) {
@@ -92,6 +94,11 @@ public class Web implements AutoCloseable {
     }
 
     closeServer();
+  }
+
+  @Override
+  public HTTPServerConfiguration configuration() {
+    return server.configuration();
   }
 
   /**
@@ -144,12 +151,82 @@ public class Web implements AutoCloseable {
   }
 
   /**
-   * Registers global middlewares that run for every matched request, in registration order, before any per-route
-   * middlewares and the handler. Multiple calls append to the existing list.
-   * <p>
-   * Must be called before {@link #start(int)}.
+   * Returns a middleware that resolves an instance of the given type from the injector on each request and delegates to
+   * it.
    *
-   * @param middlewares One or more middlewares to install globally.
+   * @param type The middleware type.
+   * @return The delegating middleware.
+   * @throws IllegalStateException if no injector has been configured.
+   */
+  public Middleware inject(Class<? extends Middleware> type) {
+    Objects.requireNonNull(type, "type cannot be null");
+    Injector current = requireInjector();
+    return (req, res, chain) -> current.get(type).handle(req, res, chain);
+  }
+
+  /**
+   * Returns a handler that resolves a controller of the given type from the injector on each request and invokes the
+   * given method on it.
+   *
+   * @param <C>    The controller type.
+   * @param type   The controller type.
+   * @param method The controller method to invoke.
+   * @return The delegating handler.
+   * @throws IllegalStateException if no injector has been configured.
+   */
+  public <C> Handler inject(Class<C> type, ControllerHandler<C> method) {
+    Objects.requireNonNull(type, "type cannot be null");
+    Objects.requireNonNull(method, "method cannot be null");
+    Injector current = requireInjector();
+    return (req, res) -> method.handle(current.get(type), req, res);
+  }
+
+  /**
+   * Returns a body handler that resolves a controller of the given type from the injector on each request and invokes
+   * the given method on it with the parsed body.
+   *
+   * @param <C>    The controller type.
+   * @param <T>    The type of the parsed body.
+   * @param type   The controller type.
+   * @param method The controller method to invoke.
+   * @return The delegating body handler.
+   * @throws IllegalStateException if no injector has been configured.
+   */
+  public <C, T> BodyHandler<T> inject(Class<C> type, ControllerBodyHandler<C, T> method) {
+    Objects.requireNonNull(type, "type cannot be null");
+    Objects.requireNonNull(method, "method cannot be null");
+    Injector current = requireInjector();
+    return (req, res, body) -> method.handle(current.get(type), req, res, body);
+  }
+
+  /**
+   * Sets the injector used by the {@code inject} methods. The injector is called on each request, so it controls
+   * instance lifetime. Must be called before {@code inject}. See {@link RequestContext} to make the request and
+   * response themselves injectable.
+   *
+   * @param injector The injector.
+   * @return This Web instance for chaining.
+   * @throws IllegalStateException if called on a prefix child Web, or after {@link #start(int)}.
+   */
+  public Web injector(Injector injector) {
+    if (isChild) {
+      throw new IllegalStateException("Cannot call injector on a prefix child Web instance");
+    }
+    if (started.get()) {
+      throw new IllegalStateException("Cannot set injector after Web has been started");
+    }
+    Objects.requireNonNull(injector, "injector must not be null");
+    this.injector = injector;
+    return this;
+  }
+
+  /**
+   * Registers middlewares that run, in registration order, before any per-route middlewares and the handler. On the
+   * root instance they run for every request; on an instance created by {@link #prefix(String, Consumer)} they run only
+   * for requests under that prefix. They also run before the missing handler. Multiple calls append to the existing
+   * list.
+   *
+   * @param middlewares One or more middlewares to install.
    * @return This Web instance for chaining.
    * @throws IllegalStateException    if called after {@link #start(int)}.
    * @throws IllegalArgumentException if any entry in {@code middlewares} is null.
@@ -262,12 +339,14 @@ public class Web implements AutoCloseable {
   }
 
   /**
-   * Groups routes under a common path prefix. Routes registered inside the callback have the prefix prepended. Prefixes
-   * nest when called inside another prefix callback.
+   * Groups routes under a common path prefix. Routes registered inside the callback have the prefix prepended, and
+   * middlewares installed inside it apply only under the prefix. Prefixes nest when called inside another prefix
+   * callback.
    *
    * @param newPrefix The prefix to prepend to all routes in the group.
    * @param group     A consumer that receives a Web instance scoped to the prefix.
    * @return This Web instance for chaining.
+   * @throws IllegalStateException if called after {@link #start(int)}.
    */
   public Web prefix(String newPrefix, Consumer<Web> group) {
     if (started.get()) {
@@ -276,7 +355,7 @@ public class Web implements AutoCloseable {
 
     Objects.requireNonNull(newPrefix, "newPrefix cannot be null");
     Objects.requireNonNull(group, "group cannot be null");
-    Web child = new Web(pathPrefix + newPrefix, trie, started, middlewareTrie);
+    Web child = new Web(pathPrefix + newPrefix, trie, started, middlewareTrie, injector);
     group.accept(child);
     return this;
   }
@@ -320,6 +399,9 @@ public class Web implements AutoCloseable {
    * @param handler     The handler to invoke when the route matches.
    * @param middlewares Zero or more per-route middlewares to run before the handler.
    * @return This Web instance for chaining.
+   * @throws IllegalStateException    if called after {@link #start(int)}.
+   * @throws IllegalArgumentException if {@code methods} is empty or holds a null, blank, or invalid method, if
+   *                                  {@code pathSpec} is invalid, or if any entry in {@code middlewares} is null.
    */
   public Web route(Collection<String> methods, String pathSpec, Handler handler, Middleware... middlewares) {
     if (started.get()) {
@@ -357,8 +439,9 @@ public class Web implements AutoCloseable {
   /**
    * Registers a route that matches the given HTTP methods on the given path, parsing the body with the given supplier.
    * <p>
-   * The supplier is called after any middlewares. If the supplier returns {@code null}, it signals a handled error
-   * condition (e.g., the supplier already set a 400 status); the body handler is short-circuited and not invoked.
+   * The supplier runs after any middlewares. If it throws, the handler is not invoked and the exception propagates (an
+   * {@link HTTPException} is rendered with its status). If it returns {@code null}, the handler is invoked with a
+   * {@code null} body. See {@link BodySupplier#get(HTTPRequest, HTTPResponse)}.
    *
    * @param <T>         The type of the parsed body.
    * @param methods     The HTTP methods this route responds to (e.g., {@code List.of("POST", "PUT")}).
@@ -367,6 +450,10 @@ public class Web implements AutoCloseable {
    * @param supplier    The supplier that parses the request body.
    * @param middlewares Zero or more per-route middlewares to run before the handler.
    * @return This Web instance for chaining.
+   * @throws IllegalStateException    if called after {@link #start(int)}.
+   * @throws IllegalArgumentException if {@code methods} is empty or holds a null, blank, or invalid method, if
+   *                                  {@code pathSpec} is invalid, or if any entry in {@code middlewares} is null.
+   * @see #route(Collection, String, Handler, Middleware...)
    */
   public <T> Web route(Collection<String> methods, String pathSpec, BodyHandler<T> bodyHandler, BodySupplier<T> supplier, Middleware... middlewares) {
     Objects.requireNonNull(bodyHandler, "bodyHandler cannot be null");
@@ -381,25 +468,24 @@ public class Web implements AutoCloseable {
   }
 
   /**
-   * Starts the HTTP server using the given listener configurations.
+   * Starts the HTTP server.
    *
-   * @param listeners The listener configurations.
    * @return This Web instance for chaining.
+   * @throws IllegalStateException if called on a prefix child Web, or if the server has already been started.
    */
-  public Web start(HTTPListenerConfiguration... listeners) {
+  public Web start() {
     if (isChild) {
       throw new IllegalStateException("Cannot call start on a prefix child Web instance");
     }
     if (started.get()) {
       throw new IllegalStateException("Web has already been started");
     }
-    Objects.requireNonNull(listeners, "listeners must not be null");
+    if (server.configuration().getListeners().isEmpty()) {
+      throw new IllegalStateException("No listeners are configured");
+    }
 
-    HTTPServer newServer = new HTTPServer()
-        .withHandler(this::handleRequest)
-        .withListeners(listeners)
-        .withBaseDir(baseDir != null ? baseDir : Paths.get(".")) // Default to current working directory
-        .start();
+    server.withHandler(this::handleRequest)
+          .start();
 
     Thread hook;
     try {
@@ -407,15 +493,16 @@ public class Web implements AutoCloseable {
       Runtime.getRuntime().addShutdownHook(hook);
     } catch (IllegalStateException e) {
       // JVM is already shutting down; clean up the server we just started
-      newServer.close();
+      server.close();
       throw e;
     }
 
-    server = newServer;
     shutdownHook = hook;
     started.set(true);
 
-    var urls = Arrays.stream(listeners)
+    var urls = server.configuration()
+                     .getListeners()
+                     .stream()
                      .map(WebTools::buildURL)
                      .collect(Collectors.joining(", "));
     LOG.log(System.Logger.Level.INFO, "Web application is available at [{0}]", urls);
@@ -427,18 +514,16 @@ public class Web implements AutoCloseable {
    *
    * @param port The port to listen on.
    * @return This Web instance for chaining.
+   * @throws IllegalStateException if called on a prefix child Web, or if the server has already been started.
    */
   public Web start(int port) {
-    return start(new HTTPListenerConfiguration(port));
+    server.withListener(new HTTPListenerConfiguration(port));
+    return start();
   }
 
   private void closeServer() {
     // HTTPServer.close() is idempotent, so the rare close()/shutdown-hook race is harmless.
-    HTTPServer toClose = server;
-    if (toClose != null) {
-      server = null;
-      toClose.close();
-    }
+    server.close();
 
     // Run the shutdown tasks
     for (Runnable shutdownTask : shutdownTasks) {
@@ -486,13 +571,28 @@ public class Web implements AutoCloseable {
   }
 
   private void handleRequest(HTTPRequest request, HTTPResponse response) throws Exception {
-    try {
-      dispatch(request, response);
-    } catch (HTTPException e) {
-      // Baseline safety net: render any uncaught HTTPException so framework failures (e.g. a body that fails to parse)
-      // produce their carried status without requiring an ExceptionHandler to be installed. A user-installed
-      // ExceptionHandler runs inside the chain and gets first crack; this only handles what reaches the top.
-      ExceptionHandler.DEFAULT_RENDERER.render(request, response, e);
+    // Bind the request and response for everything below this point (middlewares, handlers, and anything an Injector
+    // creates for them) so RequestContext can hand them out without parameters.
+    ScopedValue.where(RequestContext.REQUEST, request)
+               .where(RequestContext.RESPONSE, response)
+               .call(() -> {
+                 try {
+                   dispatch(request, response);
+                 } catch (HTTPException e) {
+                   // Baseline safety net: render any uncaught HTTPException so framework failures (e.g. a body that
+                   // fails to parse) produce their carried status without requiring an ExceptionHandler to be
+                   // installed. A user-installed ExceptionHandler runs inside the chain and gets first crack; this
+                   // only handles what reaches the top.
+                   ExceptionHandler.DEFAULT_RENDERER.render(request, response, e);
+                 }
+                 return null;
+               });
+  }
+
+  private Injector requireInjector() {
+    if (injector == null) {
+      throw new IllegalStateException("No injector configured. Call injector() before inject()");
     }
+    return injector;
   }
 }
