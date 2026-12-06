@@ -121,6 +121,8 @@ public final class CookieFilter implements Middleware {
 
     // Changing the Cookie header doesn't drop the cookies already parsed from it, so drop them here first. Setting the
     // header then parses the kept cookies again.
+    // TODO: Remove the deleteCookie line once web depends on an http release that includes
+    //  https://github.com/latte-java/http/pull/5. From then on, setting or removing the header replaces the cookies.
     req.getCookies().forEach(cookie -> req.deleteCookie(cookie.name));
     if (kept.length() == 0) {
       req.removeHeader(HTTPValues.Headers.Cookie);
