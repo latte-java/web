@@ -72,11 +72,11 @@ public interface Handler {
 
 ## Error Responses
 
-- **501** — no registered route implements the request's HTTP method (RFC 9110 §9.1 and §15.6.2), whatever the path. `GET` and `HEAD` always count as implemented. Request methods are matched case-sensitively against the uppercased registered methods, so a lowercase request method gets 501.
+- **501** — the request's HTTP method isn't implemented (RFC 9110 §9.1 and §15.6.2), whatever the path. The standard methods (`DELETE`, `GET`, `HEAD`, `OPTIONS`, `PATCH`, `POST`, `PUT`) are always implemented, whether or not a route registers them. An extension method is implemented once any route registers it.
 - **404** — the method is implemented, but no route's path pattern matches the request path.
 - **405** — the method is implemented and at least one route's path pattern matches, but none accept the request's HTTP method. The response includes an `Allow` header listing the union of accepted methods across all path-matching routes.
 
-405, and 501 on a path that has routes for other methods, skip all middlewares. 404, and 501 on a path with no route, run the prefix middlewares first, so a middleware can serve a method no route implements (added 2026-12-06).
+405, and 501 on a path that has routes for other methods, skip all middlewares. 404, and 501 on a path with no route, run the prefix middlewares first, so a middleware can serve an extension method that no route registers (added 2026-12-06).
 
 ## Implementation Notes
 

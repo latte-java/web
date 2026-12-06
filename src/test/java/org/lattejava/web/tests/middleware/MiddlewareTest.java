@@ -49,7 +49,6 @@ public class MiddlewareTest extends BaseWebTest {
         });
         api.get("/users", (_, res) -> res.setStatus(200));
       });
-      web.post("/other", (_, res) -> res.setStatus(200));
       web.start(PORT);
 
       HttpResponse<String> response = send("POST", "/api/users");
@@ -60,8 +59,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_501OnRoutedPath_doesNotRunAnyMiddlewares() throws Exception {
-    // Use case: A method no route implements, sent to a path with routes for other methods, gets 501 without running
-    // root or prefix middlewares.
+    // Use case: An unrecognized method, sent to a path with routes for other methods, gets 501 without running root or
+    // prefix middlewares.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -85,8 +84,8 @@ public class MiddlewareTest extends BaseWebTest {
 
   @Test
   public void middleware_501OnUnknownPath_runsPrefixMiddlewares() throws Exception {
-    // Use case: A method no route implements, sent to a path with no route, runs the root and prefix middlewares and
-    // then gets 501.
+    // Use case: An unrecognized method, sent to a path with no route, runs the root and prefix middlewares and then
+    // gets 501.
     try (var web = new Web()) {
       var order = new java.util.ArrayList<String>();
       web.install((req, res, chain) -> {
@@ -123,22 +122,23 @@ public class MiddlewareTest extends BaseWebTest {
   }
 
   @Test
-  public void middleware_canServeMethodNoRouteImplements() throws Exception {
-    // Use case: A middleware can answer a method that no route implements on a path with no route, instead of the 501.
+  public void middleware_canServeExtensionMethodNoRouteRegisters() throws Exception {
+    // Use case: A middleware can answer an extension method that no route registers, on a path with no route, instead
+    // of the 501.
     try (var web = new Web()) {
       web.install((req, res, chain) -> {
-        if (req.getPath().equals("/logout") && req.getMethod().name().equals("POST")) {
-          res.setStatus(302);
-          res.setHeader("Location", "/");
+        if (req.getPath().equals("/cache") && req.getMethod().name().equals("PURGE")) {
+          res.setStatus(204);
+          res.setHeader("X-Handler", "purge");
           return;
         }
         chain.next(req, res);
       });
       web.start(PORT);
 
-      HttpResponse<String> response = send("POST", "/logout");
-      assertEquals(response.statusCode(), 302);
-      assertEquals(response.headers().firstValue("Location").orElse(null), "/");
+      HttpResponse<String> response = send("PURGE", "/cache");
+      assertEquals(response.statusCode(), 204);
+      assertEquals(response.headers().firstValue("X-Handler").orElse(null), "purge");
     }
   }
 

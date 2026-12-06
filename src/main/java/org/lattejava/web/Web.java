@@ -18,6 +18,9 @@ import org.lattejava.web.internal.*;
 @SuppressWarnings("UnusedReturnValue")
 public class Web implements AutoCloseable, Configurable<Web> {
   private static final System.Logger LOG = System.getLogger(Web.class.getName());
+  // The methods this framework implements. A request for one of these never gets a 501, whether or not a route
+  // registers it. Extension methods (e.g. PROPFIND) are implemented once a route registers them.
+  private static final Set<String> STANDARD_METHODS = Set.of("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT");
   private final Set<String> implementedMethods;
   private final boolean isChild;
   private final MiddlewareTrie middlewareTrie;
@@ -32,10 +35,8 @@ public class Web implements AutoCloseable, Configurable<Web> {
 
   public Web() {
     this.isChild = false;
-    // RFC 9110 section 9.1 requires every general-purpose server to support GET and HEAD, so they count as implemented
-    // even without a route (middlewares like StaticResources serve them).
     this.implementedMethods = ConcurrentHashMap.newKeySet();
-    this.implementedMethods.addAll(List.of("GET", "HEAD"));
+    this.implementedMethods.addAll(STANDARD_METHODS);
     this.pathPrefix = "";
     this.trie = new RouteTrie();
     this.started = new AtomicBoolean(false);
@@ -401,17 +402,9 @@ public class Web implements AutoCloseable, Configurable<Web> {
    * Path parameters are supported using curly brace syntax (e.g., {@code /api/user/{id}}). Matched parameter values are
    * stored as request attributes accessible via {@link HTTPRequest#getAttribute(String)}.
    * <p>
-   * Method names are uppercased when the route is registered, so {@code "get"} registers a {@code GET} route. Request
-   * methods are matched case-sensitively, as RFC 9110 requires, so a request whose method is {@code get} does not match
-   * a {@code GET} route and gets a 501 (Not Implemented) response.
-   * <p>
-   * A method is implemented when at least one route registers it; {@code GET} and {@code HEAD} are always implemented.
-   * A request whose method is not implemented gets a 501 response whatever its path. When the path matches routes for
-   * other methods, that 501 skips every middleware, as a 405 does. When the path matches no route, the prefix
-   * middlewares still run first and the 501 replaces the {@link #missingHandler(Handler)}, so a middleware that serves
-   * the method itself (such as the OIDC logout endpoint) keeps working. A request whose method is implemented but not
-   * by a route matching the path gets a 405 (Method Not Allowed) response with an {@code Allow} header. A request whose
-   * path matches no route gets a 404 (Not Found) response, or whatever the missing handler produces.
+   * Method names are uppercased when the route is registered. A request for a path that has routes, but none for its
+   * method, gets a 405 with an {@code Allow} header. A request whose method is neither a standard method nor registered
+   * by any route gets a 501.
    *
    * @param methods     The HTTP methods this route responds to (e.g., {@code List.of("GET", "POST")}).
    * @param pathSpec    The path pattern to match (e.g., {@code /api/user/{id}}).
@@ -576,7 +569,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
         new MiddlewareChainImpl(chainMiddlewares, handler).next(request, response);
       }
       case RouteTrie.Outcome.MethodNotAllowed(var allowedMethods, var _) -> {
-        // RFC 9110 sections 9.1 and 15.6.2: a method no route implements gets 501 instead of 405.
+        // RFC 9110 sections 9.1 and 15.6.2: an unrecognized method gets 501 instead of 405.
         if (implemented) {
           response.setStatus(405);
           response.setHeader("Allow", String.join(", ", allowedMethods));
@@ -585,7 +578,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
         }
       }
       case RouteTrie.Outcome.NotFound(var segments) -> {
-        // Prefix middlewares still run, since a middleware (like SessionEndpoints) can serve a method no route does.
+        // Prefix middlewares still run, since a middleware can serve an extension method that no route registers.
         Handler notFound;
         if (!implemented) {
           notFound = (_, res) -> res.setStatus(501);
