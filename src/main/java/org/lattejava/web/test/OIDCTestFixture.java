@@ -39,9 +39,6 @@ import org.lattejava.web.oidc.internal.*;
  * @author Brian Pontarelli
  */
 public class OIDCTestFixture {
-  private static final String ACCESS_COOKIE_NAME = "access_token";
-  private static final String ID_COOKIE_NAME = "id_token";
-  private static final String REFRESH_COOKIE_NAME = "refresh_token";
   private final BrowserSettings browser;
   private final OIDCConfig config;
   private final WebTest webTest;
@@ -168,14 +165,14 @@ public class OIDCTestFixture {
       throw new IllegalStateException("OIDC token response missing [access_token]: [" + res.body() + "]");
     }
 
-    webTest.cookies.add(new Cookie(ACCESS_COOKIE_NAME, tokens.accessToken()));
+    webTest.cookies.add(new Cookie(browser.accessTokenCookieName(), tokens.accessToken()));
 
     if (tokens.idToken() != null) {
-      webTest.cookies.add(new Cookie(ID_COOKIE_NAME, tokens.idToken()));
+      webTest.cookies.add(new Cookie(browser.idTokenCookieName(), tokens.idToken()));
     }
 
     if (tokens.refreshToken() != null) {
-      webTest.cookies.add(new Cookie(REFRESH_COOKIE_NAME, tokens.refreshToken()));
+      webTest.cookies.add(new Cookie(browser.refreshTokenCookieName(), tokens.refreshToken()));
     }
 
     return tokens;
@@ -186,9 +183,9 @@ public class OIDCTestFixture {
    * through the test client are unauthenticated.
    */
   public void logout() {
-    webTest.cookies.cookies.remove(ACCESS_COOKIE_NAME);
-    webTest.cookies.cookies.remove(ID_COOKIE_NAME);
-    webTest.cookies.cookies.remove(REFRESH_COOKIE_NAME);
+    webTest.cookies.cookies.remove(browser.accessTokenCookieName());
+    webTest.cookies.cookies.remove(browser.idTokenCookieName());
+    webTest.cookies.cookies.remove(browser.refreshTokenCookieName());
   }
 
   /**

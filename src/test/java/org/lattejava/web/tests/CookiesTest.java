@@ -304,6 +304,56 @@ public class CookiesTest extends BaseWebTest {
   }
 
   @Test
+  public void hostPrefixClearIsSecureAtRoot() {
+    var res = new HTTPResponse();
+    Cookies.newInstance().clear("__Host-session").from(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertTrue(cookie.secure);
+    assertEquals(cookie.path, "/");
+    assertEquals(cookie.maxAge, Long.valueOf(0));
+  }
+
+  @Test
+  public void hostPrefixIsCaseInsensitive() {
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__HOST-session", "v").to(new HTTPRequest(), res);
+    assertTrue(res.getCookies().getFirst().secure);
+    assertTrue(Cookies.isHostPrefixed("__host-x"));
+    assertFalse(Cookies.isHostPrefixed("_Host-x"));
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostPrefixRejectsDomain() {
+    Cookies.newInstance().write("__Host-session", "v").domain("example.com").to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostPrefixRejectsPath() {
+    Cookies.newInstance().write("__Host-session", "v").path("/auth").to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostPrefixRejectsSecureFalse() {
+    Cookies.newInstance().write("__Host-session", "v").secure(false).to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test
+  public void hostPrefixWritesSecureOverPlainHTTP() throws Exception {
+    Cookies cookies = Cookies.newInstance();
+    try (var web = new Web()) {
+      web.get("/set", (req, res) -> cookies.write("__Host-session", "v").to(req, res));
+      web.start(PORT);
+
+      // Without the prefix rule, Secure would follow the plain-HTTP scheme and browsers would drop the cookie.
+      Cookie cookie = getCookie(send("GET", "/set"), "__Host-session");
+      assertNotNull(cookie);
+      assertTrue(cookie.secure);
+      assertEquals(cookie.path, "/");
+      assertNull(cookie.domain);
+    }
+  }
+
+  @Test
   public void perCookieOverridesAreApplied() throws Exception {
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
@@ -358,6 +408,21 @@ public class CookiesTest extends BaseWebTest {
       HttpResponse<String> response = get("/echo", "prefs=dark");
       assertEquals(response.body(), "dark");
     }
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void securePrefixRejectsSecureFalse() {
+    Cookies.newInstance().write("__Secure-pref", "v").secure(false).to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test
+  public void securePrefixWritesSecureAndKeepsPathAndDomain() {
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__Secure-pref", "v").path("/app").domain("example.com").to(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertTrue(cookie.secure);
+    assertEquals(cookie.path, "/app");
+    assertEquals(cookie.domain, "example.com");
   }
 
   @Test

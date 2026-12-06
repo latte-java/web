@@ -13,10 +13,19 @@ import org.lattejava.web.internal.*;
  * Application-facing helper for reading, writing, and clearing cookies with secure-by-default attributes and optional
  * AES-256-GCM authenticated encryption. Build once at application startup via {@link #newInstance()} or
  * {@link #encryptionKeys(byte[]...)} and reuse across requests and threads.
+ * <p>
+ * Names with a cookie prefix get the attributes browsers require for them. A {@code __Secure-} cookie is always
+ * written with {@code Secure}. A {@code __Host-} cookie is always written with {@code Secure} and {@code Path=/} and
+ * without a {@code Domain}. Without this, a {@code Secure} attribute that follows the request scheme would produce a
+ * prefixed cookie that browsers silently drop on a plain-HTTP request. Asking for a conflicting attribute, such as a
+ * domain on a {@code __Host-} cookie or {@code secure(false)} on either, throws {@link IllegalStateException}. The
+ * prefixes are matched case-insensitively, as browsers match them.
  *
  * @author Brian Pontarelli
  */
 public final class Cookies {
+  public static final String HOST_PREFIX = "__Host-";
+  public static final String SECURE_PREFIX = "__Secure-";
   private final List<SecretKey> encryptionKeys;
 
   private Cookies(List<SecretKey> encryptionKeys) {
@@ -61,9 +70,54 @@ public final class Cookies {
     return new Cookies(List.of());
   }
 
+  /**
+   * @param name The cookie name.
+   * @return Whether the name has the {@code __Host-} prefix, matched case-insensitively.
+   */
+  public static boolean isHostPrefixed(String name) {
+    return name.regionMatches(true, 0, HOST_PREFIX, 0, HOST_PREFIX.length());
+  }
+
+  /**
+   * @param name The cookie name.
+   * @return Whether the name has the {@code __Secure-} prefix, matched case-insensitively.
+   */
+  public static boolean isSecurePrefixed(String name) {
+    return name.regionMatches(true, 0, SECURE_PREFIX, 0, SECURE_PREFIX.length());
+  }
+
   static boolean isSecureScheme(HTTPRequest req) {
     return "https".equalsIgnoreCase(req.getScheme())
         || "https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"));
+  }
+
+  /**
+   * Applies the attributes a prefixed cookie name requires, throwing when the caller asked for one that conflicts.
+   *
+   * @param c        The cookie, with its path and domain already set.
+   * @param explicit The caller's explicit {@code Secure} choice, or {@code null} to follow the request scheme.
+   * @param req      The request, used for the scheme when there is no explicit choice.
+   */
+  static void applySecureAndPrefixRules(Cookie c, Boolean explicit, HTTPRequest req) {
+    boolean host = isHostPrefixed(c.name);
+    if (host || isSecurePrefixed(c.name)) {
+      if (Boolean.FALSE.equals(explicit)) {
+        throw new IllegalStateException("Cookie [" + c.name + "] has a prefix that requires Secure, but secure(false) was set");
+      }
+
+      if (host && c.domain != null) {
+        throw new IllegalStateException("Cookie [" + c.name + "] has the [" + HOST_PREFIX + "] prefix, which forbids a domain, but the domain is [" + c.domain + "]");
+      }
+
+      if (host && !"/".equals(c.path)) {
+        throw new IllegalStateException("Cookie [" + c.name + "] has the [" + HOST_PREFIX + "] prefix, which requires the path [/], but the path is [" + c.path + "]");
+      }
+
+      c.setSecure(true);
+      return;
+    }
+
+    c.setSecure(explicit != null ? explicit : isSecureScheme(req));
   }
 
   public ClearBuilder clear(String name) {
@@ -100,7 +154,7 @@ public final class Cookies {
       }
       c.setHttpOnly(true);
       c.setSameSite(Cookie.SameSite.Strict);
-      c.setSecure(isSecureScheme(req));
+      applySecureAndPrefixRules(c, null, req);
       c.setMaxAge(0L);
       res.addCookie(c);
     }
@@ -267,7 +321,7 @@ public final class Cookies {
       }
       c.setHttpOnly(httpOnly);
       c.setSameSite(sameSite);
-      c.setSecure(secure != null ? secure : isSecureScheme(req));
+      applySecureAndPrefixRules(c, secure, req);
       if (maxAge != null) {
         c.setMaxAge(maxAge.toSeconds());
       }
