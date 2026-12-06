@@ -305,6 +305,8 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void hostPrefixClearIsSecureAtRoot() {
+    // Use case: Clearing a __Host- cookie on a plain-HTTP request. The clearing cookie must have Secure, Path=/ and
+    // Max-Age=0, or the browser rejects it and the original cookie survives.
     var res = new HTTPResponse();
     Cookies.newInstance().clear("__Host-session").from(new HTTPRequest(), res);
     Cookie cookie = res.getCookies().getFirst();
@@ -315,6 +317,8 @@ public class CookiesTest extends BaseWebTest {
 
   @Test
   public void hostPrefixIsCaseInsensitive() {
+    // Use case: Browsers match cookie prefixes case-insensitively, so __HOST- gets Secure on a plain-HTTP request. A
+    // name that only resembles the prefix (_Host-) is an ordinary cookie.
     var res = new HTTPResponse();
     Cookies.newInstance().write("__HOST-session", "v").to(new HTTPRequest(), res);
     assertTrue(res.getCookies().getFirst().secure);
@@ -327,21 +331,29 @@ public class CookiesTest extends BaseWebTest {
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void hostPrefixRejectsDomain() {
+    // Use case: A __Host- cookie may not have a Domain. Asking for one throws rather than writing a cookie the browser
+    // drops.
     Cookies.newInstance().write("__Host-session", "v").domain("example.com").to(new HTTPRequest(), new HTTPResponse());
   }
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void hostPrefixRejectsPath() {
+    // Use case: A __Host- cookie must have Path=/. Asking for another path throws rather than writing a cookie the
+    // browser drops.
     Cookies.newInstance().write("__Host-session", "v").path("/auth").to(new HTTPRequest(), new HTTPResponse());
   }
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void hostPrefixRejectsSecureFalse() {
+    // Use case: A __Host- cookie must be Secure. An explicit secure(false) throws rather than being silently
+    // overridden.
     Cookies.newInstance().write("__Host-session", "v").secure(false).to(new HTTPRequest(), new HTTPResponse());
   }
 
   @Test
   public void hostPrefixWritesSecureOverPlainHTTP() throws Exception {
+    // Use case: The app sits behind a TLS proxy that sends no X-Forwarded-Proto, so the request looks like plain HTTP.
+    // A __Host- cookie still goes out on the wire with Secure, Path=/ and no Domain.
     Cookies cookies = Cookies.newInstance();
     try (var web = new Web()) {
       web.get("/set", (req, res) -> cookies.write("__Host-session", "v").to(req, res));
@@ -415,11 +427,15 @@ public class CookiesTest extends BaseWebTest {
 
   @Test(expectedExceptions = IllegalStateException.class)
   public void securePrefixRejectsSecureFalse() {
+    // Use case: A __Secure- cookie must be Secure. An explicit secure(false) throws rather than being silently
+    // overridden.
     Cookies.newInstance().write("__Secure-pref", "v").secure(false).to(new HTTPRequest(), new HTTPResponse());
   }
 
   @Test
   public void securePrefixWritesSecureAndKeepsPathAndDomain() {
+    // Use case: A __Secure- cookie on a plain-HTTP request gets Secure. Unlike __Host-, it keeps the path and domain
+    // the caller set.
     var res = new HTTPResponse();
     Cookies.newInstance().write("__Secure-pref", "v").path("/app").domain("example.com").to(new HTTPRequest(), res);
     Cookie cookie = res.getCookies().getFirst();

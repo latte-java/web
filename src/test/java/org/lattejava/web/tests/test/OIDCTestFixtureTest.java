@@ -57,6 +57,8 @@ public class OIDCTestFixtureTest extends BaseWebTest {
 
   @Test
   public void login_customCookieNames_thenLogout() throws Exception {
+    // Use case: An app with renamed token cookies logs in through the fixture. The jar holds the renamed cookies and no
+    // default names, a protected route accepts them, and logout() empties the jar.
     BrowserSettings browser = BrowserSettings.builder()
                                              .accessTokenCookieName("__Host-access_token")
                                              .idTokenCookieName("__Host-id_token")

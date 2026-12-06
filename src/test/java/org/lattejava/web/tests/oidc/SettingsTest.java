@@ -70,6 +70,9 @@ public class SettingsTest {
 
   @Test
   public void browserSettings_customTokenCookieNames() {
+    // Use case: An app renames its token cookies to __Host- names on the builder. The default reader reads only those
+    // names, ignoring a cookie with a default name, and the default writer writes them with the attributes the prefix
+    // requires.
     BrowserSettings settings = BrowserSettings.builder()
                                               .accessTokenCookieName("__Host-access_token")
                                               .idTokenCookieName("__Host-id_token")
