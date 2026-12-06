@@ -28,6 +28,7 @@ public class MissingHandlerTest extends BaseWebTest {
   public void missingHandler_doesNotAffect405() throws Exception {
     try (var web = new Web()) {
       web.get("/x", (_, res) -> res.setStatus(200));
+      web.post("/y", (_, res) -> res.setStatus(200));
       web.missingHandler((_, res) -> {
         res.setStatus(418);
         res.setHeader("X-Missing-Handler", "ran");
@@ -39,6 +40,23 @@ public class MissingHandlerTest extends BaseWebTest {
       assertEquals(response.headers().firstValue("Allow").orElse(null), "GET");
       assertFalse(response.headers().firstValue("X-Missing-Handler").isPresent(),
           "missingHandler must not run for 405");
+    }
+  }
+
+  @Test
+  public void missingHandler_doesNotAffect501() throws Exception {
+    // Use case: A method no route implements gets 501 on an unknown path without running the missing handler.
+    try (var web = new Web()) {
+      web.get("/x", (_, res) -> res.setStatus(200));
+      web.missingHandler((_, res) -> {
+        res.setStatus(418);
+        res.setHeader("X-Missing-Handler", "ran");
+      });
+      web.start(PORT);
+
+      HttpResponse<String> response = send("FOO", "/nope");
+      assertEquals(response.statusCode(), 501);
+      assertTrue(response.headers().firstValue("X-Missing-Handler").isEmpty());
     }
   }
 

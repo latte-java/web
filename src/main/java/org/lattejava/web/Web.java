@@ -18,6 +18,7 @@ import org.lattejava.web.internal.*;
 @SuppressWarnings("UnusedReturnValue")
 public class Web implements AutoCloseable, Configurable<Web> {
   private static final System.Logger LOG = System.getLogger(Web.class.getName());
+  private final Set<String> implementedMethods;
   private final boolean isChild;
   private final MiddlewareTrie middlewareTrie;
   private final String pathPrefix;
@@ -31,14 +32,20 @@ public class Web implements AutoCloseable, Configurable<Web> {
 
   public Web() {
     this.isChild = false;
+    // RFC 9110 section 9.1 requires every general-purpose server to support GET and HEAD, so they count as implemented
+    // even without a route (middlewares like StaticResources serve them).
+    this.implementedMethods = ConcurrentHashMap.newKeySet();
+    this.implementedMethods.addAll(List.of("GET", "HEAD"));
     this.pathPrefix = "";
     this.trie = new RouteTrie();
     this.started = new AtomicBoolean(false);
     this.middlewareTrie = new MiddlewareTrie();
   }
 
-  private Web(String pathPrefix, RouteTrie trie, AtomicBoolean started, MiddlewareTrie middlewareTrie, Injector injector) {
+  private Web(String pathPrefix, RouteTrie trie, Set<String> implementedMethods, AtomicBoolean started,
+              MiddlewareTrie middlewareTrie, Injector injector) {
     this.isChild = true;
+    this.implementedMethods = implementedMethods;
     this.pathPrefix = pathPrefix;
     this.trie = trie;
     this.started = started;
@@ -355,7 +362,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
 
     Objects.requireNonNull(newPrefix, "newPrefix cannot be null");
     Objects.requireNonNull(group, "group cannot be null");
-    Web child = new Web(pathPrefix + newPrefix, trie, started, middlewareTrie, injector);
+    Web child = new Web(pathPrefix + newPrefix, trie, implementedMethods, started, middlewareTrie, injector);
     group.accept(child);
     return this;
   }
@@ -393,6 +400,18 @@ public class Web implements AutoCloseable, Configurable<Web> {
    * <p>
    * Path parameters are supported using curly brace syntax (e.g., {@code /api/user/{id}}). Matched parameter values are
    * stored as request attributes accessible via {@link HTTPRequest#getAttribute(String)}.
+   * <p>
+   * Method names are uppercased when the route is registered, so {@code "get"} registers a {@code GET} route. Request
+   * methods are matched case-sensitively, as RFC 9110 requires, so a request whose method is {@code get} does not match
+   * a {@code GET} route and gets a 501 (Not Implemented) response.
+   * <p>
+   * A method is implemented when at least one route registers it; {@code GET} and {@code HEAD} are always implemented.
+   * A request whose method is not implemented gets a 501 response whatever its path. When the path matches routes for
+   * other methods, that 501 skips every middleware, as a 405 does. When the path matches no route, the prefix
+   * middlewares still run first and the 501 replaces the {@link #missingHandler(Handler)}, so a middleware that serves
+   * the method itself (such as the OIDC logout endpoint) keeps working. A request whose method is implemented but not
+   * by a route matching the path gets a 405 (Method Not Allowed) response with an {@code Allow} header. A request whose
+   * path matches no route gets a 404 (Not Found) response, or whatever the missing handler produces.
    *
    * @param methods     The HTTP methods this route responds to (e.g., {@code List.of("GET", "POST")}).
    * @param pathSpec    The path pattern to match (e.g., {@code /api/user/{id}}).
@@ -433,6 +452,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
       normalizedMethods.add(method.toUpperCase(Locale.ROOT));
     }
     trie.insert(pathPrefix + pathSpec, normalizedMethods, handler, List.of(middlewares));
+    implementedMethods.addAll(normalizedMethods);
     return this;
   }
 
@@ -534,6 +554,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
   private void dispatch(HTTPRequest request, HTTPResponse response) throws Exception {
     String path = request.getPath();
     String method = request.getMethod().name();
+    boolean implemented = implementedMethods.contains(method);
     RouteTrie.Outcome outcome = trie.match(path, method);
 
     switch (outcome) {
@@ -555,11 +576,25 @@ public class Web implements AutoCloseable, Configurable<Web> {
         new MiddlewareChainImpl(chainMiddlewares, handler).next(request, response);
       }
       case RouteTrie.Outcome.MethodNotAllowed(var allowedMethods, var _) -> {
-        response.setStatus(405);
-        response.setHeader("Allow", String.join(", ", allowedMethods));
+        // RFC 9110 sections 9.1 and 15.6.2: a method no route implements gets 501 instead of 405.
+        if (implemented) {
+          response.setStatus(405);
+          response.setHeader("Allow", String.join(", ", allowedMethods));
+        } else {
+          response.setStatus(501);
+        }
       }
       case RouteTrie.Outcome.NotFound(var segments) -> {
-        Handler notFound = missingHandler != null ? missingHandler : (_, res) -> res.setStatus(404);
+        // Prefix middlewares still run, since a middleware (like SessionEndpoints) can serve a method no route does.
+        Handler notFound;
+        if (!implemented) {
+          notFound = (_, res) -> res.setStatus(501);
+        } else if (missingHandler != null) {
+          notFound = missingHandler;
+        } else {
+          notFound = (_, res) -> res.setStatus(404);
+        }
+
         List<Middleware> prefixMiddlewares = middlewareTrie.collect(segments);
         if (prefixMiddlewares.isEmpty()) {
           notFound.handle(request, response);

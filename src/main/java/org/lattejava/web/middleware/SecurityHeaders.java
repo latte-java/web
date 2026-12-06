@@ -19,8 +19,9 @@ import module org.lattejava.web;
  * When the request host is {@code localhost} or {@code 127.0.0.1}, the {@code upgrade-insecure-requests} directive is
  * removed from the Content-Security-Policy so local development over plain HTTP works.
  * <p>
- * This middleware does not run on {@code 405 Method Not Allowed} responses, which bypass the middleware chain. Those
- * responses carry only {@code Allow} and have no body, so the missing headers are not a meaningful gap.
+ * This middleware does not run on {@code 405 Method Not Allowed} responses, or on {@code 501 Not Implemented} responses
+ * for a path that has routes for other methods, because both bypass the middleware chain. Those responses have no body,
+ * so the missing headers are not a meaningful gap.
  *
  * @author Brian Pontarelli
  */

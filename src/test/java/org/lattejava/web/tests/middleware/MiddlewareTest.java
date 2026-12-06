@@ -49,11 +49,59 @@ public class MiddlewareTest extends BaseWebTest {
         });
         api.get("/users", (_, res) -> res.setStatus(200));
       });
+      web.post("/other", (_, res) -> res.setStatus(200));
       web.start(PORT);
 
       HttpResponse<String> response = send("POST", "/api/users");
       assertEquals(response.statusCode(), 405);
       assertEquals(order, java.util.List.of());
+    }
+  }
+
+  @Test
+  public void middleware_501OnRoutedPath_doesNotRunAnyMiddlewares() throws Exception {
+    // Use case: A method no route implements, sent to a path with routes for other methods, gets 501 without running
+    // root or prefix middlewares.
+    try (var web = new Web()) {
+      var order = new java.util.ArrayList<String>();
+      web.install((req, res, chain) -> {
+        order.add("root");
+        chain.next(req, res);
+      });
+      web.prefix("/api", api -> {
+        api.install((req, res, chain) -> {
+          order.add("api-mw");
+          chain.next(req, res);
+        });
+        api.get("/users", (_, res) -> res.setStatus(200));
+      });
+      web.start(PORT);
+
+      HttpResponse<String> response = send("FOO", "/api/users");
+      assertEquals(response.statusCode(), 501);
+      assertEquals(order, java.util.List.of());
+    }
+  }
+
+  @Test
+  public void middleware_501OnUnknownPath_runsPrefixMiddlewares() throws Exception {
+    // Use case: A method no route implements, sent to a path with no route, runs the root and prefix middlewares and
+    // then gets 501.
+    try (var web = new Web()) {
+      var order = new java.util.ArrayList<String>();
+      web.install((req, res, chain) -> {
+        order.add("root");
+        chain.next(req, res);
+      });
+      web.prefix("/api", api -> api.install((req, res, chain) -> {
+        order.add("api-mw");
+        chain.next(req, res);
+      }));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("FOO", "/api/nothing");
+      assertEquals(response.statusCode(), 501);
+      assertEquals(order, java.util.List.of("root", "api-mw"));
     }
   }
 
@@ -71,6 +119,26 @@ public class MiddlewareTest extends BaseWebTest {
       HttpResponse<String> response = send("GET", "/test");
       assertEquals(response.statusCode(), 200);
       assertEquals(response.headers().firstValue("X-Post-Handler").orElse(null), "yes");
+    }
+  }
+
+  @Test
+  public void middleware_canServeMethodNoRouteImplements() throws Exception {
+    // Use case: A middleware can answer a method that no route implements on a path with no route, instead of the 501.
+    try (var web = new Web()) {
+      web.install((req, res, chain) -> {
+        if (req.getPath().equals("/logout") && req.getMethod().name().equals("POST")) {
+          res.setStatus(302);
+          res.setHeader("Location", "/");
+          return;
+        }
+        chain.next(req, res);
+      });
+      web.start(PORT);
+
+      HttpResponse<String> response = send("POST", "/logout");
+      assertEquals(response.statusCode(), 302);
+      assertEquals(response.headers().firstValue("Location").orElse(null), "/");
     }
   }
 

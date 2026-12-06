@@ -72,8 +72,11 @@ public interface Handler {
 
 ## Error Responses
 
-- **404** — no route's path pattern matches the request path.
-- **405** — at least one route's path pattern matches but none accept the request's HTTP method. The response includes an `Allow` header listing the union of accepted methods across all path-matching routes.
+- **501** — no registered route implements the request's HTTP method (RFC 9110 §9.1 and §15.6.2), whatever the path. `GET` and `HEAD` always count as implemented. Request methods are matched case-sensitively against the uppercased registered methods, so a lowercase request method gets 501.
+- **404** — the method is implemented, but no route's path pattern matches the request path.
+- **405** — the method is implemented and at least one route's path pattern matches, but none accept the request's HTTP method. The response includes an `Allow` header listing the union of accepted methods across all path-matching routes.
+
+405, and 501 on a path that has routes for other methods, skip all middlewares. 404, and 501 on a path with no route, run the prefix middlewares first, so a middleware can serve a method no route implements (added 2026-12-06).
 
 ## Implementation Notes
 
