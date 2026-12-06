@@ -75,9 +75,6 @@ public class SettingsTest {
                                               .idTokenCookieName("__Host-id_token")
                                               .refreshTokenCookieName("__Host-refresh_token")
                                               .build();
-    assertEquals(settings.accessTokenCookieName(), "__Host-access_token");
-    assertEquals(settings.idTokenCookieName(), "__Host-id_token");
-    assertEquals(settings.refreshTokenCookieName(), "__Host-refresh_token");
 
     // The default reader and writer use the configured names.
     var req = new HTTPRequest();
@@ -129,9 +126,6 @@ public class SettingsTest {
     assertEquals(settings.logoutReturnPath(), "/oidc/logout-return");
     assertEquals(settings.stateCookieName(), "oidc_state");
     assertEquals(settings.returnToCookieName(), "oidc_return_to");
-    assertEquals(settings.accessTokenCookieName(), "access_token");
-    assertEquals(settings.idTokenCookieName(), "id_token");
-    assertEquals(settings.refreshTokenCookieName(), "refresh_token");
     assertNotNull(settings.forbiddenHandler());
     assertNotNull(settings.unavailableHandler());
   }

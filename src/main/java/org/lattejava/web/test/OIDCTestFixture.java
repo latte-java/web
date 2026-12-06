@@ -19,9 +19,9 @@ import org.lattejava.web.oidc.internal.*;
  * <p>
  * The fixture walks the OAuth2 authorization-code flow against {@link OIDCConfig#authorizeEndpoint()} as a browser
  * would, exchanges the resulting code at {@link OIDCConfig#tokenEndpoint()}, and stores the issued tokens in the
- * {@link WebTest}'s cookie jar under the default cookie names ({@code access_token}, {@code refresh_token},
- * {@code id_token}). Subsequent requests through the same {@link WebTest} are authenticated as the logged-in user.
- * {@link #logout()} removes those cookies from the jar.
+ * {@link WebTest}'s cookie jar. The cookies are the ones {@link BrowserSettings#tokenWriter()} writes, so they carry
+ * the names the application is configured with. Subsequent requests through the same {@link WebTest} are authenticated
+ * as the logged-in user. {@link #logout()} removes those cookies from the jar.
  * <p>
  * One fixture represents one OAuth client, identified by {@link OIDCConfig#clientId()} on every request. Confidential
  * clients ({@link OIDCConfig#publicClient()} is {@code false}, the default) authenticate the token exchange with HTTP
@@ -58,8 +58,8 @@ public class OIDCTestFixture {
    *
    * @param webTest The test client whose cookie jar will hold auth cookies after a successful {@link #login}.
    * @param config  The OIDC configuration for the client under test.
-   * @param browser The browser settings. Only {@link BrowserSettings#callbackPath()} is used, to build the default
-   *                redirect URI.
+   * @param browser The browser settings. {@link BrowserSettings#callbackPath()} builds the default redirect URI and
+   *                {@link BrowserSettings#tokenWriter()} writes the auth cookies.
    */
   public OIDCTestFixture(WebTest webTest, OIDCConfig config, BrowserSettings browser) {
     this.webTest = webTest;
@@ -165,15 +165,10 @@ public class OIDCTestFixture {
       throw new IllegalStateException("OIDC token response missing [access_token]: [" + res.body() + "]");
     }
 
-    webTest.cookies.add(new Cookie(browser.accessTokenCookieName(), tokens.accessToken()));
-
-    if (tokens.idToken() != null) {
-      webTest.cookies.add(new Cookie(browser.idTokenCookieName(), tokens.idToken()));
-    }
-
-    if (tokens.refreshToken() != null) {
-      webTest.cookies.add(new Cookie(browser.refreshTokenCookieName(), tokens.refreshToken()));
-    }
+    // The application's own writer produces the cookies, so the jar holds what a browser would after a real login.
+    var cookieResponse = new HTTPResponse();
+    browser.tokenWriter().write(new HTTPRequest(), cookieResponse, tokens);
+    cookieResponse.getCookies().forEach(webTest.cookies::add);
 
     return tokens;
   }
@@ -183,9 +178,9 @@ public class OIDCTestFixture {
    * through the test client are unauthenticated.
    */
   public void logout() {
-    webTest.cookies.cookies.remove(browser.accessTokenCookieName());
-    webTest.cookies.cookies.remove(browser.idTokenCookieName());
-    webTest.cookies.cookies.remove(browser.refreshTokenCookieName());
+    var res = new HTTPResponse();
+    browser.tokenWriter().clear(new HTTPRequest(), res);
+    res.getCookies().forEach(cookie -> webTest.cookies.cookies.remove(cookie.name));
   }
 
   /**

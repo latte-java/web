@@ -318,8 +318,11 @@ public class CookiesTest extends BaseWebTest {
     var res = new HTTPResponse();
     Cookies.newInstance().write("__HOST-session", "v").to(new HTTPRequest(), res);
     assertTrue(res.getCookies().getFirst().secure);
-    assertTrue(Cookies.isHostPrefixed("__host-x"));
-    assertFalse(Cookies.isHostPrefixed("_Host-x"));
+
+    // One underscore is not the prefix, so Secure follows the plain-HTTP request.
+    res = new HTTPResponse();
+    Cookies.newInstance().write("_Host-session", "v").to(new HTTPRequest(), res);
+    assertFalse(res.getCookies().getFirst().secure);
   }
 
   @Test(expectedExceptions = IllegalStateException.class)

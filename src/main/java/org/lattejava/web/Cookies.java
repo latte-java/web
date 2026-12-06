@@ -24,8 +24,8 @@ import org.lattejava.web.internal.*;
  * @author Brian Pontarelli
  */
 public final class Cookies {
-  public static final String HOST_PREFIX = "__Host-";
-  public static final String SECURE_PREFIX = "__Secure-";
+  private static final String HOST_PREFIX = "__Host-";
+  private static final String SECURE_PREFIX = "__Secure-";
   private final List<SecretKey> encryptionKeys;
 
   private Cookies(List<SecretKey> encryptionKeys) {
@@ -70,22 +70,6 @@ public final class Cookies {
     return new Cookies(List.of());
   }
 
-  /**
-   * @param name The cookie name.
-   * @return Whether the name has the {@code __Host-} prefix, matched case-insensitively.
-   */
-  public static boolean isHostPrefixed(String name) {
-    return name.regionMatches(true, 0, HOST_PREFIX, 0, HOST_PREFIX.length());
-  }
-
-  /**
-   * @param name The cookie name.
-   * @return Whether the name has the {@code __Secure-} prefix, matched case-insensitively.
-   */
-  public static boolean isSecurePrefixed(String name) {
-    return name.regionMatches(true, 0, SECURE_PREFIX, 0, SECURE_PREFIX.length());
-  }
-
   static boolean isSecureScheme(HTTPRequest req) {
     return "https".equalsIgnoreCase(req.getScheme())
         || "https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"));
@@ -99,8 +83,8 @@ public final class Cookies {
    * @param req      The request, used for the scheme when there is no explicit choice.
    */
   static void applySecureAndPrefixRules(Cookie c, Boolean explicit, HTTPRequest req) {
-    boolean host = isHostPrefixed(c.name);
-    if (host || isSecurePrefixed(c.name)) {
+    boolean host = hasPrefix(c.name, HOST_PREFIX);
+    if (host || hasPrefix(c.name, SECURE_PREFIX)) {
       if (Boolean.FALSE.equals(explicit)) {
         throw new IllegalStateException("Cookie [" + c.name + "] has a prefix that requires Secure, but secure(false) was set");
       }
@@ -118,6 +102,10 @@ public final class Cookies {
     }
 
     c.setSecure(explicit != null ? explicit : isSecureScheme(req));
+  }
+
+  private static boolean hasPrefix(String name, String prefix) {
+    return name.regionMatches(true, 0, prefix, 0, prefix.length());
   }
 
   public ClearBuilder clear(String name) {

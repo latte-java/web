@@ -19,9 +19,6 @@ import org.lattejava.web.oidc.internal.*;
 public record BrowserSettings(
     TokenReader tokenReader,
     TokenWriter tokenWriter,
-    String accessTokenCookieName,
-    String idTokenCookieName,
-    String refreshTokenCookieName,
     String stateCookieName,
     String returnToCookieName,
     String loginPath,
@@ -45,8 +42,7 @@ public record BrowserSettings(
    * A builder for {@link BrowserSettings}. The token transport defaults to a {@link CookieTokenReader} /
    * {@link CookieTokenWriter} pair using the token cookie names ({@code access_token}, {@code refresh_token},
    * {@code id_token} unless set) and a 30-day refresh-cookie max age. To replace the transport entirely, supply a
-   * {@link #tokenReader(TokenReader)} / {@link #tokenWriter(TokenWriter)}; the token cookie names then only tell
-   * {@code OIDCTestFixture} which cookies to set.
+   * {@link #tokenReader(TokenReader)} / {@link #tokenWriter(TokenWriter)}; the token cookie names are then unused.
    * <p>
    * Any of the cookie names may carry the {@code __Host-} prefix, so that no other host on the domain can set or
    * shadow them. The cookie writer adds the attributes the prefix requires.
@@ -83,8 +79,7 @@ public record BrowserSettings(
           ? tokenWriter
           : new CookieTokenWriter(accessTokenCookieName, refreshTokenCookieName, idTokenCookieName,
               CookieTokenWriter.REFRESH_TOKEN_MAX_AGE);
-      return new BrowserSettings(reader, writer, accessTokenCookieName, idTokenCookieName, refreshTokenCookieName,
-          stateCookieName, returnToCookieName, loginPath, callbackPath,
+      return new BrowserSettings(reader, writer, stateCookieName, returnToCookieName, loginPath, callbackPath,
           logoutPath, logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler);
     }
 
