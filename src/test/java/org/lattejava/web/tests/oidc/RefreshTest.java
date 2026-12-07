@@ -55,8 +55,11 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void expiredAccessToken_validRefreshToken_refreshSucceeds_andSetsNewAccessTokenCookie() throws Exception {
+    // Use case: An expired access token with a valid refresh token is refreshed, the page loads, and a new access token
+    // cookie is set.
     Tokens tokens = fastFixture.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.refreshToken(), "fast app should issue a refresh token");
+    // Wait for the short-lived access token to expire.
     Thread.sleep(2000);
 
     try (var web = new Web()) {
@@ -78,6 +81,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void invalidAccessToken_invalidRefreshToken_clearsAuthCookies_redirectsToLogin() throws Exception {
+    // Use case: Invalid access and refresh tokens redirect to the login page with the return-to URL saved and the token
+    // cookies cleared.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -99,6 +104,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void invalidAccessToken_noRefreshTokenCookie_clearsAuthCookies_redirectsToLogin() throws Exception {
+    // Use case: An invalid access token with no refresh token on the same-site follow-up redirects to the login page,
+    // saving the return-to URL without the guard parameter and clearing the token cookies.
     try (var web = new Web()) {
       web.install(sessionEndpoints);
       web.prefix("/protected", p -> {
@@ -107,15 +114,22 @@ public class RefreshTest extends BaseOIDCTest {
       });
       web.start(PORT);
 
-      // With no refresh token cookie the first hop is now the SameSite cross-site interstitial (covered by
-      // CrossSiteRefreshTest); the guard param represents the same-site follow-up where no refresh is possible.
+      // The guard param stands in for the same-site follow-up that comes after the cross-site interstitial.
       HttpResponse<String> res = get("/protected/page?csroidcredirect=1", "access_token=tampered");
       assertLoginRedirect(res);
+
+      for (String name : List.of("access_token", "id_token", "refresh_token")) {
+        Cookie c = getCookie(res, name);
+        assertNotNull(c, "Expected cleared [" + name + "] cookie");
+        assertEquals(c.getMaxAge(), Long.valueOf(0L));
+      }
     }
   }
 
   @Test
   public void rotationEnabled_refreshIssuesNewRefreshTokenCookie_withRefreshTokenMaxAge() throws Exception {
+    // Use case: With refresh token rotation, a refresh sets a new HttpOnly refresh token cookie with the refresh token
+    // lifetime.
     Tokens tokens = rotatingFixture.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.refreshToken());
 
@@ -140,6 +154,7 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void successfulRefresh_setsNewIdTokenCookie() throws Exception {
+    // Use case: A successful refresh also sets a new ID token cookie that scripts can read.
     Tokens tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
     assertNotNull(tokens.idToken());
 
@@ -162,6 +177,8 @@ public class RefreshTest extends BaseOIDCTest {
 
   @Test
   public void tokenEndpointReturns5xx_clearsAuthCookies_redirectsToLogin() throws Exception {
+    // Use case: A token endpoint server error during refresh redirects to the login page with the return-to URL saved
+    // and the token cookies cleared.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
       OIDC<JWT> mockOIDC = OIDC.ssr(OIDCConfig.builder()
                                               .issuer(mock.issuer())
