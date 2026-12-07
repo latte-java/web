@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `CookieFilter` middleware removes unwanted cookies from the request before handlers see them, from both `getCookies()` and the raw `Cookie` header. `CookieFilter.allow(...)` keeps only matching names and `CookieFilter.deny(...)` removes matching names. A pattern is an exact name or a prefix with a trailing `*`.
+
 ## [0.12.1] - 2026-12-05
 
 ### Fixed
