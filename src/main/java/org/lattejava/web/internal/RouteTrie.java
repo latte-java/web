@@ -72,7 +72,7 @@ public class RouteTrie {
    * Matches a request path and method against the trie. A path with more than 256 segments is treated as not found.
    *
    * @param path   The request path (e.g., {@code /api/users/42}).
-   * @param method The HTTP method (e.g., {@code GET}).
+   * @param method The HTTP method (e.g., {@code GET}), matched case-sensitively against the uppercased route methods.
    * @return The match outcome.
    */
   public Outcome match(String path, String method) {
@@ -85,7 +85,7 @@ public class RouteTrie {
     }
 
     Map<String, String> params = new HashMap<>();
-    return matchRecursive(root, immutableSegments, 0, params, method.toUpperCase(Locale.ROOT));
+    return matchRecursive(root, immutableSegments, 0, params, method);
   }
 
   private Outcome matchRecursive(Node node, List<String> segments, int idx,

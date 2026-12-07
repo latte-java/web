@@ -43,6 +43,23 @@ public class MissingHandlerTest extends BaseWebTest {
   }
 
   @Test
+  public void missingHandler_doesNotAffect501() throws Exception {
+    // Use case: An unrecognized method gets 501 on an unknown path without running the missing handler.
+    try (var web = new Web()) {
+      web.get("/x", (_, res) -> res.setStatus(200));
+      web.missingHandler((_, res) -> {
+        res.setStatus(418);
+        res.setHeader("X-Missing-Handler", "ran");
+      });
+      web.start(PORT);
+
+      HttpResponse<String> response = send("FOO", "/nope");
+      assertEquals(response.statusCode(), 501);
+      assertTrue(response.headers().firstValue("X-Missing-Handler").isEmpty());
+    }
+  }
+
+  @Test
   public void missingHandler_invokedWhenNoRouteMatches() throws Exception {
     try (var web = new Web()) {
       web.get("/exists", (_, res) -> res.setStatus(200));

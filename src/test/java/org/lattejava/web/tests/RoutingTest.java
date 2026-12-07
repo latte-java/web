@@ -6,12 +6,23 @@ package org.lattejava.web.tests;
 
 import module java.base;
 import module java.net.http;
+import module org.lattejava.http;
 import module org.lattejava.web;
 import module org.testng;
 
 import static org.testng.Assert.*;
 
 public class RoutingTest extends BaseWebTest {
+  @DataProvider
+  public Object[][] standardMethodsWithoutRoute() {
+    return new Object[][]{
+        {"DELETE"},
+        {"OPTIONS"},
+        {"PATCH"},
+        {"POST"},
+        {"PUT"}
+    };
+  }
 
   @Test
   public void delete() throws Exception {
@@ -133,6 +144,19 @@ public class RoutingTest extends BaseWebTest {
   }
 
   @Test
+  public void route_404_extensionMethodOnUnknownPath() throws Exception {
+    // Use case: An extension method some route registers, sent to a path with no route, gets 404 rather than 501.
+    try (var web = new Web()) {
+      web.route(List.of("PROPFIND"), "/dav", (_, res) -> res.setStatus(207));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("PROPFIND", "/missing");
+      assertEquals(response.statusCode(), 404);
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
+    }
+  }
+
+  @Test
   public void route_404_hasEmptyBody() throws Exception {
     try (var web = new Web()) {
       web.get("/exists", (_, res) -> res.setStatus(200));
@@ -142,6 +166,19 @@ public class RoutingTest extends BaseWebTest {
       assertEquals(response.statusCode(), 404);
       assertEquals(response.body(), "");
       assertEquals(response.headers().firstValue("Content-Length").orElse(null), "0");
+    }
+  }
+
+  @Test
+  public void route_404_standardMethodWithoutRoute() throws Exception {
+    // Use case: A standard method that no route registers, sent to a path with no route, gets 404 rather than 501.
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("DELETE", "/missing");
+      assertEquals(response.statusCode(), 404);
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
     }
   }
 
@@ -169,6 +206,94 @@ public class RoutingTest extends BaseWebTest {
       assertEquals(response.statusCode(), 405);
       assertEquals(response.body(), "");
       assertEquals(response.headers().firstValue("Content-Length").orElse(null), "0");
+    }
+  }
+
+  @Test
+  public void route_405_extensionMethodRegisteredOnlyInsidePrefix() throws Exception {
+    // Use case: An extension method registered only inside a prefix group counts as implemented everywhere, so a path
+    // that lacks it gets 405 with an Allow header.
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.prefix("/dav", dav -> dav.route(List.of("PROPFIND"), "/files", (_, res) -> res.setStatus(207)));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("PROPFIND", "/test");
+      assertEquals(response.statusCode(), 405);
+      assertEquals(response.headers().firstValue("Allow").orElse(null), "GET");
+    }
+  }
+
+  @Test(dataProvider = "standardMethodsWithoutRoute")
+  public void route_405_standardMethodWithoutRoute(String method) throws Exception {
+    // Use case: A standard method that no route in the app registers, sent to a path with routes for other methods,
+    // gets 405 with an Allow header rather than 501.
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send(method, "/test");
+      assertEquals(response.statusCode(), 405);
+      assertEquals(response.headers().firstValue("Allow").orElse(null), "GET");
+    }
+  }
+
+  @Test
+  public void route_501_hasEmptyBody() throws Exception {
+    // Use case: A 501 response has no body and no Allow header.
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("FOO", "/test");
+      assertEquals(response.statusCode(), 501);
+      assertEquals(response.body(), "");
+      assertEquals(response.headers().firstValue("Content-Length").orElse(null), "0");
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
+    }
+  }
+
+  @Test
+  public void route_501_lowercaseStandardMethod() throws Exception {
+    // Use case: Method tokens are case-sensitive, so a lowercase standard method is an unrecognized method. It gets 501
+    // rather than reaching the uppercase route, and rather than a 405 whose Allow header lists the same method.
+    if (HTTPMethod.of("get").name().equals("GET")) {
+      throw new SkipException("The http dependency still uppercases request methods. This runs once web depends on a release with latte-java/http#46.");
+    }
+
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("get", "/test");
+      assertEquals(response.statusCode(), 501);
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
+    }
+  }
+
+  @Test
+  public void route_501_unimplementedMethodOnExistingPath() throws Exception {
+    // Use case: An unrecognized method gets 501 on a path that has routes for other methods.
+    try (var web = new Web()) {
+      web.route(List.of("GET", "POST"), "/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("PROPFIND", "/test");
+      assertEquals(response.statusCode(), 501);
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
+    }
+  }
+
+  @Test
+  public void route_501_unimplementedMethodOnUnknownPath() throws Exception {
+    // Use case: An unrecognized method gets 501 even when the path has no route.
+    try (var web = new Web()) {
+      web.get("/test", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      HttpResponse<String> response = send("PROPFIND", "/missing");
+      assertEquals(response.statusCode(), 501);
+      assertTrue(response.headers().firstValue("Allow").isEmpty());
     }
   }
 
@@ -293,6 +418,23 @@ public class RoutingTest extends BaseWebTest {
       // Request /hello%20 — the trailing %20 is part of the segment, path becomes "hello%20" != "hello"
       HttpResponse<String> response = send("GET", "/hello%20");
       assertEquals(response.statusCode(), 404);
+    }
+  }
+
+  @Test
+  public void route_lowercaseExtensionMethod_registeredUppercased() throws Exception {
+    // Use case: An extension method registered in lowercase is stored uppercased, so a request with the uppercase
+    // method reaches the handler instead of getting 501.
+    try (var web = new Web()) {
+      web.route(List.of("propfind"), "/dav", (_, res) -> {
+        res.setStatus(207);
+        res.setHeader("X-Handler", "dav");
+      });
+      web.start(PORT);
+
+      HttpResponse<String> response = send("PROPFIND", "/dav");
+      assertEquals(response.statusCode(), 207);
+      assertEquals(response.headers().firstValue("X-Handler").orElse(null), "dav");
     }
   }
 

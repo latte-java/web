@@ -18,6 +18,10 @@ import org.lattejava.web.internal.*;
 @SuppressWarnings("UnusedReturnValue")
 public class Web implements AutoCloseable, Configurable<Web> {
   private static final System.Logger LOG = System.getLogger(Web.class.getName());
+  // The methods this framework implements. A request for one of these never gets a 501, whether or not a route
+  // registers it. Extension methods (e.g. PROPFIND) are implemented once a route registers them.
+  private static final Set<String> STANDARD_METHODS = Set.of("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT");
+  private final Set<String> implementedMethods;
   private final boolean isChild;
   private final MiddlewareTrie middlewareTrie;
   private final String pathPrefix;
@@ -31,14 +35,18 @@ public class Web implements AutoCloseable, Configurable<Web> {
 
   public Web() {
     this.isChild = false;
+    this.implementedMethods = ConcurrentHashMap.newKeySet();
+    this.implementedMethods.addAll(STANDARD_METHODS);
     this.pathPrefix = "";
     this.trie = new RouteTrie();
     this.started = new AtomicBoolean(false);
     this.middlewareTrie = new MiddlewareTrie();
   }
 
-  private Web(String pathPrefix, RouteTrie trie, AtomicBoolean started, MiddlewareTrie middlewareTrie, Injector injector) {
+  private Web(String pathPrefix, RouteTrie trie, Set<String> implementedMethods, AtomicBoolean started,
+              MiddlewareTrie middlewareTrie, Injector injector) {
     this.isChild = true;
+    this.implementedMethods = implementedMethods;
     this.pathPrefix = pathPrefix;
     this.trie = trie;
     this.started = started;
@@ -355,7 +363,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
 
     Objects.requireNonNull(newPrefix, "newPrefix cannot be null");
     Objects.requireNonNull(group, "group cannot be null");
-    Web child = new Web(pathPrefix + newPrefix, trie, started, middlewareTrie, injector);
+    Web child = new Web(pathPrefix + newPrefix, trie, implementedMethods, started, middlewareTrie, injector);
     group.accept(child);
     return this;
   }
@@ -393,6 +401,10 @@ public class Web implements AutoCloseable, Configurable<Web> {
    * <p>
    * Path parameters are supported using curly brace syntax (e.g., {@code /api/user/{id}}). Matched parameter values are
    * stored as request attributes accessible via {@link HTTPRequest#getAttribute(String)}.
+   * <p>
+   * Method names are uppercased when the route is registered. A request for a path that has routes, but none for its
+   * method, gets a 405 with an {@code Allow} header. A request whose method is neither a standard method nor registered
+   * by any route gets a 501.
    *
    * @param methods     The HTTP methods this route responds to (e.g., {@code List.of("GET", "POST")}).
    * @param pathSpec    The path pattern to match (e.g., {@code /api/user/{id}}).
@@ -433,6 +445,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
       normalizedMethods.add(method.toUpperCase(Locale.ROOT));
     }
     trie.insert(pathPrefix + pathSpec, normalizedMethods, handler, List.of(middlewares));
+    implementedMethods.addAll(normalizedMethods);
     return this;
   }
 
@@ -534,6 +547,7 @@ public class Web implements AutoCloseable, Configurable<Web> {
   private void dispatch(HTTPRequest request, HTTPResponse response) throws Exception {
     String path = request.getPath();
     String method = request.getMethod().name();
+    boolean implemented = implementedMethods.contains(method);
     RouteTrie.Outcome outcome = trie.match(path, method);
 
     switch (outcome) {
@@ -555,11 +569,25 @@ public class Web implements AutoCloseable, Configurable<Web> {
         new MiddlewareChainImpl(chainMiddlewares, handler).next(request, response);
       }
       case RouteTrie.Outcome.MethodNotAllowed(var allowedMethods, var _) -> {
-        response.setStatus(405);
-        response.setHeader("Allow", String.join(", ", allowedMethods));
+        // RFC 9110 sections 9.1 and 15.6.2: an unrecognized method gets 501 instead of 405.
+        if (implemented) {
+          response.setStatus(405);
+          response.setHeader("Allow", String.join(", ", allowedMethods));
+        } else {
+          response.setStatus(501);
+        }
       }
       case RouteTrie.Outcome.NotFound(var segments) -> {
-        Handler notFound = missingHandler != null ? missingHandler : (_, res) -> res.setStatus(404);
+        // Prefix middlewares still run, since a middleware can serve an extension method that no route registers.
+        Handler notFound;
+        if (!implemented) {
+          notFound = (_, res) -> res.setStatus(501);
+        } else if (missingHandler != null) {
+          notFound = missingHandler;
+        } else {
+          notFound = (_, res) -> res.setStatus(404);
+        }
+
         List<Middleware> prefixMiddlewares = middlewareTrie.collect(segments);
         if (prefixMiddlewares.isEmpty()) {
           notFound.handle(request, response);

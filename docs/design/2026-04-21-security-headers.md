@@ -74,7 +74,7 @@ Superseded by `docs/design/2026-05-18-security-headers-immutable.md`.
 
 ## Caveats
 
-- `405 Method Not Allowed` responses skip the middleware chain (architectural decision from the prefix-scoped middleware work). Those responses carry only `Allow` and no body, so the missing security headers are not a meaningful gap.
+- `405 Method Not Allowed` responses skip the middleware chain (architectural decision from the prefix-scoped middleware work). Those responses carry only `Allow` and no body, so the missing security headers are not a meaningful gap. The same applies to `501 Not Implemented` on a path that has routes for other methods; a 501 on a path with no route runs the prefix middlewares like a 404.
 
 ## Non-goals
 

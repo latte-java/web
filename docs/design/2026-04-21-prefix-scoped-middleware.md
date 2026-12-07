@@ -41,7 +41,7 @@ For a matched path, build the chain:
 
 For `NotFound`: same collection logic, trailing handler sets 404. This preserves the "middleware under prefix sees 404s under that prefix" property (lets a static-resource-style middleware installed inside `prefix("/assets", ...)` still handle 404-ish requests under that prefix).
 
-For `MethodNotAllowed`: no middlewares run (matches current behavior).
+For `MethodNotAllowed`: no middlewares run (matches current behavior). A request method that is neither a standard method nor registered by any route gets 501 instead of 405 here, also without middlewares; on `NotFound` it gets 501 as the trailing handler, after the prefix middlewares run.
 
 ### Ordering guarantees
 
