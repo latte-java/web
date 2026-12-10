@@ -14,17 +14,45 @@ import org.lattejava.web.internal.*;
  * AES-256-GCM authenticated encryption. Build once at application startup via {@link #newInstance()} or
  * {@link #encryptionKeys(byte[]...)} and reuse across requests and threads.
  * <p>
- * Names with a cookie prefix get the attributes browsers require for them. A {@code __Secure-} cookie is always
- * written with {@code Secure}. A {@code __Host-} cookie is always written with {@code Secure} and {@code Path=/} and
- * without a {@code Domain}. Without this, a {@code Secure} attribute that follows the request scheme would produce a
- * prefixed cookie that browsers silently drop on a plain-HTTP request. Asking for a conflicting attribute, such as a
- * domain on a {@code __Host-} cookie or {@code secure(false)} on either, throws {@link IllegalStateException}. The
- * prefixes are matched case-insensitively, as browsers match them.
+ * <strong>Cookie name prefixes.</strong> A prefix is part of the cookie's name, so using one is opt-in: name the cookie
+ * with it. A browser that supports the prefix refuses the cookie unless it has the attributes the prefix requires, which
+ * stops another host on the domain, a plain-HTTP response or (for the {@code Http} prefixes) a script from setting or
+ * replacing it. A browser that doesn't support a prefix stores the cookie as an ordinary one, so a prefix never breaks
+ * an older browser; it just adds nothing there.
+ * <table>
+ *   <caption>Cookie name prefixes</caption>
+ *   <tr><th>Prefix</th><th>Required attributes</th><th>Use it when</th><th>Browser support</th></tr>
+ *   <tr><td>{@code __Host-}</td><td>{@code Secure}, {@code Path=/}, no {@code Domain}</td>
+ *       <td>The cookie belongs to one host. The default choice for session and token cookies.</td>
+ *       <td>All current browsers</td></tr>
+ *   <tr><td>{@code __Secure-}</td><td>{@code Secure}</td>
+ *       <td>The cookie needs a {@code Domain} to be shared across subdomains, or a path other than {@code /}.</td>
+ *       <td>All current browsers</td></tr>
+ *   <tr><td>{@code __Host-Http-}</td><td>The {@code __Host-} attributes and {@code HttpOnly}</td>
+ *       <td>As {@code __Host-}, and the server must know that no script wrote the cookie.</td>
+ *       <td>Chrome and Edge 140, Firefox 143. Not Safari.</td></tr>
+ *   <tr><td>{@code __Http-}</td><td>{@code Secure}, {@code HttpOnly}</td>
+ *       <td>As {@code __Secure-}, and the server must know that no script wrote the cookie.</td>
+ *       <td>Chrome and Edge 140, Firefox 143. Not Safari.</td></tr>
+ * </table>
+ * <p>
+ * Prefer {@code __Host-} unless the cookie has to be shared across subdomains. The two {@code Http} prefixes are newer
+ * and a browser without them enforces nothing, so treat them as an extra layer rather than a guarantee. Renaming a
+ * cookie to add a prefix creates a new cookie: the old one is no longer read, which signs users out if it was a session
+ * or token cookie.
+ * <p>
+ * This class writes a prefixed cookie with the attributes its prefix requires, on write and on clear, including
+ * {@code Secure} on a plain-HTTP request such as one from a TLS proxy that sends no {@code X-Forwarded-Proto}. Asking
+ * for a conflicting attribute, such as a domain on a {@code __Host-} cookie, {@code secure(false)} on any of them or
+ * {@code httpOnly(false)} on an {@code Http} prefix, throws {@link IllegalStateException} rather than writing a cookie
+ * the browser will refuse. The prefixes are matched case-insensitively, as browsers match them.
  *
  * @author Brian Pontarelli
  */
 public final class Cookies {
+  private static final String HOST_HTTP_PREFIX = "__Host-Http-";
   private static final String HOST_PREFIX = "__Host-";
+  private static final String HTTP_PREFIX = "__Http-";
   private static final String SECURE_PREFIX = "__Secure-";
   private final List<SecretKey> encryptionKeys;
 
@@ -78,13 +106,15 @@ public final class Cookies {
   /**
    * Applies the attributes a prefixed cookie name requires, throwing when the caller asked for one that conflicts.
    *
-   * @param c        The cookie, with its path and domain already set.
+   * @param c        The cookie, with its path, domain and {@code HttpOnly} already set.
    * @param explicit The caller's explicit {@code Secure} choice, or {@code null} to follow the request scheme.
    * @param req      The request, used for the scheme when there is no explicit choice.
    */
   static void applySecureAndPrefixRules(Cookie c, Boolean explicit, HTTPRequest req) {
+    // A __Host-Http- name also starts with __Host-, so it gets both sets of rules.
     boolean host = hasPrefix(c.name, HOST_PREFIX);
-    if (host || hasPrefix(c.name, SECURE_PREFIX)) {
+    boolean http = hasPrefix(c.name, HTTP_PREFIX) || hasPrefix(c.name, HOST_HTTP_PREFIX);
+    if (host || http || hasPrefix(c.name, SECURE_PREFIX)) {
       if (Boolean.FALSE.equals(explicit)) {
         throw new IllegalStateException("Cookie [" + c.name + "] has a prefix that requires Secure, but secure(false) was set");
       }
@@ -95,6 +125,10 @@ public final class Cookies {
 
       if (host && !"/".equals(c.path)) {
         throw new IllegalStateException("Cookie [" + c.name + "] has the [" + HOST_PREFIX + "] prefix, which requires the path [/], but the path is [" + c.path + "]");
+      }
+
+      if (http && !c.httpOnly) {
+        throw new IllegalStateException("Cookie [" + c.name + "] has a prefix that requires HttpOnly, but httpOnly(false) was set");
       }
 
       c.setSecure(true);

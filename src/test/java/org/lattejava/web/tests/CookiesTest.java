@@ -304,6 +304,57 @@ public class CookiesTest extends BaseWebTest {
   }
 
   @Test
+  public void hostHttpPrefixClearIsSecureHttpOnlyAtRoot() {
+    // Use case: Clearing a __Host-Http- cookie on a plain-HTTP request. The clearing cookie must have every attribute
+    // the prefix requires, or the browser rejects it and the original cookie survives.
+    var res = new HTTPResponse();
+    Cookies.newInstance().clear("__Host-Http-session").from(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertTrue(cookie.secure);
+    assertTrue(cookie.httpOnly);
+    assertEquals(cookie.path, "/");
+    assertNull(cookie.domain);
+    assertEquals(cookie.maxAge, Long.valueOf(0));
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostHttpPrefixRejectsDomain() {
+    // Use case: A __Host-Http- cookie keeps the __Host- rules, so asking for a Domain throws.
+    Cookies.newInstance().write("__Host-Http-session", "v").domain("example.com").to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostHttpPrefixRejectsHttpOnlyFalse() {
+    // Use case: A __Host-Http- cookie must be HttpOnly. An explicit httpOnly(false) throws rather than writing a
+    // cookie the browser drops.
+    Cookies.newInstance().write("__Host-Http-session", "v").httpOnly(false).to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void hostHttpPrefixRejectsPath() {
+    // Use case: A __Host-Http- cookie keeps the __Host- rules, so asking for a path other than the root throws.
+    Cookies.newInstance().write("__Host-Http-session", "v").path("/auth").to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test
+  public void hostHttpPrefixWritesSecureHttpOnlyOverPlainHTTP() throws Exception {
+    // Use case: The app sits behind a TLS proxy that sends no X-Forwarded-Proto, so the request looks like plain HTTP.
+    // A __Host-Http- cookie still goes out on the wire with Secure, HttpOnly, Path=/ and no Domain.
+    Cookies cookies = Cookies.newInstance();
+    try (var web = new Web()) {
+      web.get("/set", (req, res) -> cookies.write("__Host-Http-session", "v").to(req, res));
+      web.start(PORT);
+
+      Cookie cookie = getCookie(send("GET", "/set"), "__Host-Http-session");
+      assertNotNull(cookie);
+      assertTrue(cookie.secure);
+      assertTrue(cookie.httpOnly);
+      assertEquals(cookie.path, "/");
+      assertNull(cookie.domain);
+    }
+  }
+
+  @Test
   public void hostPrefixClearIsSecureAtRoot() {
     // Use case: Clearing a __Host- cookie on a plain-HTTP request. The clearing cookie must have Secure, Path=/ and
     // Max-Age=0, or the browser rejects it and the original cookie survives.
@@ -366,6 +417,52 @@ public class CookiesTest extends BaseWebTest {
       assertEquals(cookie.path, "/");
       assertNull(cookie.domain);
     }
+  }
+
+  @Test
+  public void hostPrefixAllowsHttpOnlyFalse() {
+    // Use case: Only the Http prefixes require HttpOnly. A __Host- cookie that a script needs to read can still turn
+    // it off.
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__Host-csrf", "v").httpOnly(false).to(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertFalse(cookie.httpOnly);
+    assertTrue(cookie.secure);
+  }
+
+  @Test
+  public void httpPrefixIsCaseInsensitive() {
+    // Use case: Browsers match cookie prefixes case-insensitively, so __HTTP- gets Secure on a plain-HTTP request.
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__HTTP-session", "v").to(new HTTPRequest(), res);
+    assertTrue(res.getCookies().getFirst().secure);
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void httpPrefixRejectsHttpOnlyFalse() {
+    // Use case: A __Http- cookie must be HttpOnly. An explicit httpOnly(false) throws rather than writing a cookie the
+    // browser drops.
+    Cookies.newInstance().write("__Http-session", "v").httpOnly(false).to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test(expectedExceptions = IllegalStateException.class)
+  public void httpPrefixRejectsSecureFalse() {
+    // Use case: A __Http- cookie must be Secure. An explicit secure(false) throws rather than being silently
+    // overridden.
+    Cookies.newInstance().write("__Http-session", "v").secure(false).to(new HTTPRequest(), new HTTPResponse());
+  }
+
+  @Test
+  public void httpPrefixWritesSecureHttpOnlyAndKeepsPathAndDomain() {
+    // Use case: A __Http- cookie on a plain-HTTP request gets Secure and HttpOnly. Unlike __Host-Http-, it keeps the
+    // path and domain the caller set.
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__Http-session", "v").path("/app").domain("example.com").to(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertTrue(cookie.secure);
+    assertTrue(cookie.httpOnly);
+    assertEquals(cookie.path, "/app");
+    assertEquals(cookie.domain, "example.com");
   }
 
   @Test
