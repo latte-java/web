@@ -355,6 +355,17 @@ public class CookiesTest extends BaseWebTest {
   }
 
   @Test
+  public void hostPrefixAllowsHttpOnlyFalse() {
+    // Use case: Only the Http prefixes require HttpOnly. A __Host- cookie that a script needs to read can still turn
+    // it off.
+    var res = new HTTPResponse();
+    Cookies.newInstance().write("__Host-csrf", "v").httpOnly(false).to(new HTTPRequest(), res);
+    Cookie cookie = res.getCookies().getFirst();
+    assertFalse(cookie.httpOnly);
+    assertTrue(cookie.secure);
+  }
+
+  @Test
   public void hostPrefixClearIsSecureAtRoot() {
     // Use case: Clearing a __Host- cookie on a plain-HTTP request. The clearing cookie must have Secure, Path=/ and
     // Max-Age=0, or the browser rejects it and the original cookie survives.
@@ -417,17 +428,6 @@ public class CookiesTest extends BaseWebTest {
       assertEquals(cookie.path, "/");
       assertNull(cookie.domain);
     }
-  }
-
-  @Test
-  public void hostPrefixAllowsHttpOnlyFalse() {
-    // Use case: Only the Http prefixes require HttpOnly. A __Host- cookie that a script needs to read can still turn
-    // it off.
-    var res = new HTTPResponse();
-    Cookies.newInstance().write("__Host-csrf", "v").httpOnly(false).to(new HTTPRequest(), res);
-    Cookie cookie = res.getCookies().getFirst();
-    assertFalse(cookie.httpOnly);
-    assertTrue(cookie.secure);
   }
 
   @Test

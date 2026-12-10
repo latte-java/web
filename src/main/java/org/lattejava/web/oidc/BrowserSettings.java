@@ -4,6 +4,7 @@
  */
 package org.lattejava.web.oidc;
 
+import module java.base;
 import module org.lattejava.http;
 
 import org.lattejava.web.*;
@@ -46,6 +47,10 @@ public record BrowserSettings(
    * <p>
    * Any of the cookie names may carry the {@code __Host-} prefix, so that no other host on the domain can set or
    * shadow them. The cookie writer adds the attributes the prefix requires.
+   * <p>
+   * The id token cookie is readable by scripts, so its name can't carry the {@code __Http-} or {@code __Host-Http-}
+   * prefix, which require {@code HttpOnly}. {@link #build()} throws {@link IllegalStateException} for such a name. The
+   * access and refresh token cookies are {@code HttpOnly} and may use any prefix.
    */
   public static class Builder {
     private String accessTokenCookieName = CookieTokenWriter.ACCESS_TOKEN_COOKIE;
@@ -72,6 +77,13 @@ public record BrowserSettings(
      * @return The settings.
      */
     public BrowserSettings build() {
+      // The default writer makes the id token cookie readable by scripts, which the Http prefixes forbid. Failing here
+      // beats failing in the callback, after the user has logged in.
+      if (tokenWriter == null &&
+          (idTokenCookieName.regionMatches(true, 0, "__Http-", 0, 7) || idTokenCookieName.regionMatches(true, 0, "__Host-Http-", 0, 12))) {
+        throw new IllegalStateException("The id token cookie [" + idTokenCookieName + "] has a prefix that requires HttpOnly, but the id token cookie is readable by scripts. Use the [__Host-] or [__Secure-] prefix instead");
+      }
+
       TokenReader reader = tokenReader != null
           ? tokenReader
           : new CookieTokenReader(accessTokenCookieName, refreshTokenCookieName, idTokenCookieName);
@@ -84,7 +96,7 @@ public record BrowserSettings(
     }
 
     public Builder accessTokenCookieName(String value) {
-      this.accessTokenCookieName = value;
+      this.accessTokenCookieName = Objects.requireNonNull(value, "accessTokenCookieName must not be null");
       return this;
     }
 
@@ -104,7 +116,7 @@ public record BrowserSettings(
     }
 
     public Builder idTokenCookieName(String value) {
-      this.idTokenCookieName = value;
+      this.idTokenCookieName = Objects.requireNonNull(value, "idTokenCookieName must not be null");
       return this;
     }
 
@@ -134,7 +146,7 @@ public record BrowserSettings(
     }
 
     public Builder refreshTokenCookieName(String value) {
-      this.refreshTokenCookieName = value;
+      this.refreshTokenCookieName = Objects.requireNonNull(value, "refreshTokenCookieName must not be null");
       return this;
     }
 

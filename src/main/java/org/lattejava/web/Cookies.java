@@ -21,7 +21,7 @@ import org.lattejava.web.internal.*;
  * an older browser; it just adds nothing there.
  * <table>
  *   <caption>Cookie name prefixes</caption>
- *   <tr><th>Prefix</th><th>Required attributes</th><th>Use it when</th><th>Browser support</th></tr>
+ *   <tr><th>Prefix</th><th>Required attributes</th><th>Use it when</th><th>Browser support (December 2026)</th></tr>
  *   <tr><td>{@code __Host-}</td><td>{@code Secure}, {@code Path=/}, no {@code Domain}</td>
  *       <td>The cookie belongs to one host. The default choice for session and token cookies.</td>
  *       <td>All current browsers</td></tr>
@@ -35,6 +35,10 @@ import org.lattejava.web.internal.*;
  *       <td>As {@code __Secure-}, and the server must know that no script wrote the cookie.</td>
  *       <td>Chrome and Edge 140, Firefox 143. Not Safari.</td></tr>
  * </table>
+ * <p>
+ * The browser support column was checked in December 2026 and will age. For current support, see the compatibility
+ * table in <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie">MDN's Set-Cookie
+ * reference</a>.
  * <p>
  * Prefer {@code __Host-} unless the cookie has to be shared across subdomains. The two {@code Http} prefixes are newer
  * and a browser without them enforces nothing, so treat them as an extra layer rather than a guarantee. Renaming a
