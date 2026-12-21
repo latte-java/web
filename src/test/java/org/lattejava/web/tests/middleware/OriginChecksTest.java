@@ -148,6 +148,23 @@ public class OriginChecksTest extends BaseWebTest {
   }
 
   @Test
+  public void post_duplicateOrigin_returns403() throws Exception {
+    // Use case: A request with multiple Origin fields is rejected even when the first origin matches.
+    try (var web = new Web()) {
+      web.install(new OriginChecks());
+      web.post("/x", (_, res) -> res.setStatus(201));
+      web.start(PORT);
+
+      HttpRequest request = HttpRequest.newBuilder(URI.create(BASE_URL + "/x"))
+                                       .header("Origin", BASE_URL)
+                                       .header("Origin", "https://other.example")
+                                       .POST(HttpRequest.BodyPublishers.noBody())
+                                       .build();
+      assertEquals(HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode(), 403);
+    }
+  }
+
+  @Test
   public void post_foreignOrigin_autoDerive_returns403() throws Exception {
     // Use case: With no configured origins, a POST from an origin other than the request's own is rejected with 403.
     try (var web = new Web()) {
@@ -276,6 +293,10 @@ public class OriginChecksTest extends BaseWebTest {
         {https, "http://app.example.com", 403},
         {https, "https://app.example.com:8443", 403},
         {https, "https://api.app.example.com", 403},
+        {https, "https://app.example.com/page", 403},
+        {https, "https://app.example.com?query", 403},
+        {https, "https://app.example.com#fragment", 403},
+        {https, "https://user@app.example.com", 403},
         {httpDefaultPort, "http://app.example.com", 201},
         {httpDefaultPort, "http://app.example.com:8080", 403},
     };
