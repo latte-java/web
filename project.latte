@@ -2,24 +2,25 @@
  * Copyright (c) 2025-2026 The Latte Project
  * SPDX-License-Identifier: MIT
  */
-project(group: "org.lattejava", name: "web", version: "0.14.0", licenses: ["MIT"]) {
+project(group: "org.lattejava", name: "web", version: "0.14.1", licenses: ["MIT"]) {
   workflow {
     standard()
   }
 
   publishWorkflow {
     latte()
+    mavenCentral()
   }
 
   dependencies {
     group(name: "compile-processors") {
-      dependency(id: "org.lattejava:json:0.5.2")
+      dependency(id: "org.lattejava:json:0.5.3")
     }
     group(name: "compile") {
       dependency(id: "gg.jte:jte:3.2.1")
       dependency(id: "gg.jte:jte-runtime:3.2.1")
-      dependency(id: "org.lattejava:http:0.4.0")
-      dependency(id: "org.lattejava:jwt:0.3.0")
+      dependency(id: "org.lattejava:http:0.4.1")
+      dependency(id: "org.lattejava:jwt:0.3.1")
     }
     group(name: "test-compile", export: false) {
       dependency(id: "io.avaje:avaje-applog:1.2")
@@ -42,8 +43,9 @@ project(group: "org.lattejava", name: "web", version: "0.14.0", licenses: ["MIT"
 dependency = loadPlugin(id: "org.lattejava.plugin:dependency:0.6.0")
 file = loadPlugin(id: "org.lattejava.plugin:file:0.6.2")
 idea = loadPlugin(id: "org.lattejava.plugin:idea:0.6.1")
-java = loadPlugin(id: "org.lattejava.plugin:java:0.6.0")
+java = loadPlugin(id: "org.lattejava.plugin:java:0.6.3")
 javaTestNG = loadPlugin(id: "org.lattejava.plugin:java-testng:0.6.0")
+pom = loadPlugin(id: "org.lattejava.plugin:pom:0.6.1")
 release = loadPlugin(id: "org.lattejava.plugin:release-git:0.6.0")
 
 // Plugin settings
@@ -70,11 +72,16 @@ target(name: "int", description: "Releases a local integration build of the proj
 }
 
 target(name: "release", description: "Releases a full version of the project", dependsOn: ["clean", "test"]) {
+  java.documentJar()
   release.release()
 }
 
 target(name: "idea", description: "Updates the IntelliJ IDEA module file") {
   idea.iml()
+}
+
+target(name: "pom", description: "Create/update the Maven POM for this project") {
+  pom.update()
 }
 
 target(name: "format", description: "Formats the source code using IntelliJ's CLI") {
