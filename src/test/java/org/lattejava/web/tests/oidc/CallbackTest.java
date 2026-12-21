@@ -68,12 +68,15 @@ public class CallbackTest extends BaseOIDCTest {
    * verify against its real keys, but exchange the code at the given token endpoint.
    */
   private static Middleware sessionEndpointsWithTokenEndpoint(URI tokenEndpoint) {
-    return OIDC.sessionEndpoints(OIDCConfig.builder()
-                                           .issuer(STANDARD_ISSUER)
-                                           .clientId(STANDARD_APP_ID)
-                                           .clientSecret(STANDARD_APP_SECRET)
-                                           .tokenEndpoint(tokenEndpoint)
-                                           .build());
+    return OIDC.sessionEndpoints(standardConfigWithTokenEndpoint(tokenEndpoint).build());
+  }
+
+  private static OIDCConfig.Builder standardConfigWithTokenEndpoint(URI tokenEndpoint) {
+    return OIDCConfig.builder()
+                     .issuer(STANDARD_ISSUER)
+                     .clientId(STANDARD_APP_ID)
+                     .clientSecret(STANDARD_APP_SECRET)
+                     .tokenEndpoint(tokenEndpoint);
   }
 
   @DataProvider
@@ -386,6 +389,39 @@ public class CallbackTest extends BaseOIDCTest {
       HttpResponse<String> res = get("/oidc/return?code=code&state=abc", "oidc_state=abc; oidc_return_to=/dashboard");
       assertOIDCErrorRedirect(res, "token_exchange_failed", "Token exchange failed");
       assertLoginStateCleared(res);
+    }
+  }
+
+  @Test
+  public void opaqueAccessToken_stillRequiresVerifiedIDToken() throws Exception {
+    // Use case: An opaque access token is accepted only when the accompanying ID token verifies.
+    String idToken = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD).idToken();
+    String response = TOKEN_RESPONSE.replace("{{accessToken}}", "opaque-token");
+    try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
+      var config = standardConfigWithTokenEndpoint(URI.create(mock.issuer() + "/oauth2/token"))
+          .validateAccessToken(false)
+          .introspectionEndpoint(URI.create(FA_BASE_URL + "/oauth2/introspect"))
+          .build();
+      web.install(OIDC.sessionEndpoints(config));
+      web.start(PORT);
+
+      // The callback stores the opaque token without trying to decode it.
+      mock.onTokenEndpoint(200, response.replace("{{idToken}}", idToken));
+      var accepted = get("/oidc/return?code=first&state=abc", "oidc_state=abc; oidc_return_to=/dashboard");
+      assertEquals(accepted.statusCode(), 302);
+      assertEquals(accepted.headers().firstValue("Location").orElseThrow(), "/dashboard");
+      assertEquals(getCookie(accepted, "access_token").getValue(), "opaque-token");
+      assertEquals(getCookie(accepted, "id_token").getValue(), idToken);
+      assertLoginStateCleared(accepted);
+
+      // Only the ID token changes for the second login.
+      mock.onTokenEndpoint(200, response.replace("{{idToken}}", ForgedTokens.alterSubject(idToken)));
+      var rejected = get("/oidc/return?code=second&state=def", "oidc_state=def; oidc_return_to=/dashboard");
+      assertOIDCErrorRedirect(rejected, "invalid_id_token", "Invalid ID token");
+      assertLoginStateCleared(rejected);
+      for (String name : List.of("access_token", "id_token", "refresh_token")) {
+        assertEquals(getCookie(rejected, name).getMaxAge(), Long.valueOf(0L), name);
+      }
     }
   }
 

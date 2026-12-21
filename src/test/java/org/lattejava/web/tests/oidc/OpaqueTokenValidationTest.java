@@ -95,6 +95,44 @@ public class OpaqueTokenValidationTest extends BaseOIDCTest {
   }
 
   @Test
+  public void opaqueMode_customValidatorChecksIntrospectionClaims() throws Exception {
+    // Use case: An active token for this client reaches the handler only if its introspected claims pass application policy.
+    try (MockIdP mock = new MockIdP(MOCK_PORT); var web = new Web()) {
+      var config = OIDCConfig.builder()
+                             .issuer(mock.issuer())
+                             .clientId("c")
+                             .clientSecret("s")
+                             .validateAccessToken(false)
+                             .accessTokenValidator(jwt -> "admin".equals(jwt.getString("role")))
+                             .build();
+      var handled = new AtomicInteger();
+      web.install(OIDC.sessionEndpoints(config));
+      web.prefix("/protected", p -> {
+        p.install(OIDC.ssr(config).authenticated());
+        p.get("/page", (_, res) -> {
+          handled.incrementAndGet();
+          res.setStatus(200);
+        });
+      });
+      web.start(PORT);
+
+      // A matching audience alone is insufficient.
+      mock.onIntrospectEndpoint(200, """
+          {"active":true,"aud":"c","role":"reader"}""");
+      var rejected = get("/protected/page", "access_token=reader-token");
+      assertEquals(rejected.statusCode(), 302);
+      assertEquals(rejected.headers().firstValue("Location").orElseThrow(), "/login");
+      assertEquals(handled.get(), 0);
+
+      // The required role admits the request.
+      mock.onIntrospectEndpoint(200, """
+          {"active":true,"aud":"c","role":"admin"}""");
+      assertEquals(get("/protected/page", "access_token=admin-token").statusCode(), 200);
+      assertEquals(handled.get(), 1);
+    }
+  }
+
+  @Test
   public void opaqueMode_inactiveToken_redirectsToLogin() throws Exception {
     // Use case: An opaque token that fails introspection, with no refresh token, redirects to the login page.
     try (var web = new Web()) {
