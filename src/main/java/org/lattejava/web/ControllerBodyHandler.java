@@ -16,5 +16,14 @@ import module org.lattejava.http;
  */
 @FunctionalInterface
 public interface ControllerBodyHandler<C, T> {
+  /**
+   * Handles the request with the given controller and parsed body.
+   *
+   * @param controller The controller.
+   * @param req        The request.
+   * @param res        The response.
+   * @param body       The parsed body, or {@code null} if the request had an empty but valid body.
+   * @throws Exception If the handler fails.
+   */
   void handle(C controller, HTTPRequest req, HTTPResponse res, T body) throws Exception;
 }

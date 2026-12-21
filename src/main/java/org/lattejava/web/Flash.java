@@ -105,6 +105,8 @@ public final class Flash {
   }
 
   /**
+   * Checks whether any message is queued.
+   *
    * @return {@code true} if at least one message of any type is queued.
    */
   public boolean hasMessages() {
@@ -112,6 +114,8 @@ public final class Flash {
   }
 
   /**
+   * Checks whether a message of the given type is queued.
+   *
    * @param type The message type.
    * @return {@code true} if at least one message of the given type is queued.
    */

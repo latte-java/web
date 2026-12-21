@@ -15,5 +15,13 @@ import module org.lattejava.http;
  */
 @FunctionalInterface
 public interface Middleware {
+  /**
+   * Handles the request, calling {@link MiddlewareChain#next} to pass it downstream.
+   *
+   * @param req   The request.
+   * @param res   The response.
+   * @param chain The rest of the chain.
+   * @throws Exception If this middleware, a downstream middleware or the handler fails.
+   */
   void handle(HTTPRequest req, HTTPResponse res, MiddlewareChain chain) throws Exception;
 }

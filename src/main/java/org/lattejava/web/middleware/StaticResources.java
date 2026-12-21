@@ -177,6 +177,8 @@ public class StaticResources implements Middleware {
   @FunctionalInterface
   public interface StaticResourceFilter {
     /**
+     * Decides whether a request may be served as a static file.
+     *
      * @param uri     The request path.
      * @param request The request.
      * @return {@code true} to attempt static-file resolution, {@code false} to fall through to the next middleware.

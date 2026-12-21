@@ -32,6 +32,22 @@ import org.lattejava.web.oidc.internal.Tools;
  * example, sets the {@code tty} claim to {@code at} on access tokens, and IdPs that follow RFC 9068 set the
  * {@code typ} header to {@code at+jwt}.
  *
+ * @param issuer                The issuer URL of the IdP, used for OIDC Discovery, or {@code null} when the endpoints
+ *                              are set explicitly.
+ * @param authorizeEndpoint     The authorization endpoint.
+ * @param tokenEndpoint         The token endpoint.
+ * @param userinfoEndpoint      The userinfo endpoint, or {@code null} if there is none.
+ * @param jwksEndpoint          The JWKS endpoint.
+ * @param logoutEndpoint        The end-session endpoint of the IdP, or {@code null} if there is none.
+ * @param introspectionEndpoint The RFC 7662 introspection endpoint, or {@code null} if there is none.
+ * @param clientId              The client id.
+ * @param clientSecret          The client secret, or {@code null} for a public client.
+ * @param scopes                The scopes requested at login.
+ * @param roleExtractor         The function that reads the roles of the user from a JWT.
+ * @param validateAccessToken   {@code true} to validate the access token as a JWT, {@code false} to validate it by
+ *                              introspection.
+ * @param publicClient          {@code true} if the client has no client secret.
+ * @param accessTokenValidator  An extra check every access token must pass, or {@code null} for none.
  * @author Brian Pontarelli
  */
 public record OIDCConfig(
@@ -52,6 +68,8 @@ public record OIDCConfig(
 ) {
 
   /**
+   * Creates a builder.
+   *
    * @return A new Builder pre-populated with sensible defaults for all optional fields.
    */
   public static Builder builder() {
@@ -83,6 +101,12 @@ public record OIDCConfig(
     private boolean validateAccessToken = true;
 
     /**
+     * Creates a builder with the defaults.
+     */
+    public Builder() {
+    }
+
+    /**
      * Sets a check that every access token must pass after its signature and audience are verified. Use it to reject
      * a token of another type, such as an id token. Not set by default, because the way a token's type is marked
      * differs by IdP. A token is rejected when the predicate returns {@code false} or throws.
@@ -101,6 +125,12 @@ public record OIDCConfig(
       return this;
     }
 
+    /**
+     * Sets the authorization endpoint. Overrides the discovered one.
+     *
+     * @param value The authorization endpoint.
+     * @return This builder.
+     */
     public Builder authorizeEndpoint(URI value) {
       this.authorizeEndpoint = value;
       return this;
@@ -170,31 +200,67 @@ public record OIDCConfig(
           publicClient, accessTokenValidator);
     }
 
+    /**
+     * Sets the client id. Required.
+     *
+     * @param value The client id.
+     * @return This builder.
+     */
     public Builder clientId(String value) {
       this.clientId = value;
       return this;
     }
 
+    /**
+     * Sets the client secret. Required unless {@link #publicClient(boolean)} is {@code true}.
+     *
+     * @param value The client secret.
+     * @return This builder.
+     */
     public Builder clientSecret(String value) {
       this.clientSecret = value;
       return this;
     }
 
+    /**
+     * Sets the RFC 7662 introspection endpoint. Overrides the discovered one.
+     *
+     * @param value The introspection endpoint.
+     * @return This builder.
+     */
     public Builder introspectionEndpoint(URI value) {
       this.introspectionEndpoint = value;
       return this;
     }
 
+    /**
+     * Sets the issuer URL of the IdP. When set, endpoints that are not set explicitly are filled in by OIDC Discovery.
+     *
+     * @param value The issuer URL.
+     * @return This builder.
+     */
     public Builder issuer(String value) {
       this.issuer = value;
       return this;
     }
 
+    /**
+     * Sets the JWKS endpoint. Overrides the discovered one.
+     *
+     * @param value The JWKS endpoint.
+     * @return This builder.
+     */
     public Builder jwksEndpoint(URI value) {
       this.jwksEndpoint = value;
       return this;
     }
 
+    /**
+     * Sets the end-session endpoint of the IdP. Overrides the discovered one.
+     *
+     * @param value The end-session endpoint.
+     * @return This builder.
+     */
     public Builder logoutEndpoint(URI value) {
       this.logoutEndpoint = value;
       return this;
@@ -214,26 +280,57 @@ public record OIDCConfig(
       return this;
     }
 
+    /**
+     * Sets the function that reads the roles of the user from a JWT. Defaults to reading the {@code roles} claim.
+     *
+     * @param value The role extractor.
+     * @return This builder.
+     */
     public Builder roleExtractor(Function<JWT, Set<String>> value) {
       this.roleExtractor = value;
       return this;
     }
 
+    /**
+     * Sets the scopes requested at login. Defaults to {@code openid}, {@code profile}, {@code email} and
+     * {@code offline_access}. The list must contain {@code openid}.
+     *
+     * @param value The scopes.
+     * @return This builder.
+     */
     public Builder scopes(List<String> value) {
       this.scopes = value;
       return this;
     }
 
+    /**
+     * Sets the token endpoint. Overrides the discovered one.
+     *
+     * @param value The token endpoint.
+     * @return This builder.
+     */
     public Builder tokenEndpoint(URI value) {
       this.tokenEndpoint = value;
       return this;
     }
 
+    /**
+     * Sets the userinfo endpoint. Overrides the discovered one.
+     *
+     * @param value The userinfo endpoint.
+     * @return This builder.
+     */
     public Builder userinfoEndpoint(URI value) {
       this.userinfoEndpoint = value;
       return this;
     }
 
+    /**
+     * Sets how access tokens are validated. Defaults to {@code true}. {@code false} requires an introspection endpoint.
+     *
+     * @param value {@code true} to validate the access token as a JWT, {@code false} to validate it by introspection.
+     * @return This builder.
+     */
     public Builder validateAccessToken(boolean value) {
       this.validateAccessToken = value;
       return this;

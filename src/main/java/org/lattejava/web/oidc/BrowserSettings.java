@@ -15,6 +15,19 @@ import org.lattejava.web.oidc.internal.*;
  * the token transport. Token transport is entirely the concern of the {@link TokenReader} and {@link TokenWriter},
  * which default to cookies. All fields have sensible defaults; override via {@link #builder()}.
  *
+ * @param tokenReader        Reads the tokens from a request.
+ * @param tokenWriter        Writes the tokens to a response.
+ * @param stateCookieName    The name of the cookie that holds the state and PKCE code verifier during login.
+ * @param returnToCookieName The name of the cookie that holds the URL to return to after login.
+ * @param loginPath          The path that starts a login.
+ * @param callbackPath       The path the IdP redirects to after a login.
+ * @param logoutPath         The path that starts a logout.
+ * @param logoutReturnPath   The path the IdP redirects to after a logout.
+ * @param postLoginPage      The page shown after a login when there is no safe URL to return to.
+ * @param postLogoutPage     The page shown after a logout.
+ * @param errorPage          The page shown when a login fails.
+ * @param forbiddenHandler   Handles a request that is denied because the user lacks a required role.
+ * @param unavailableHandler Handles a request that cannot be authenticated because the IdP is unreachable.
  * @author Brian Pontarelli
  */
 public record BrowserSettings(
@@ -33,6 +46,8 @@ public record BrowserSettings(
     Handler unavailableHandler
 ) {
   /**
+   * Creates a builder.
+   *
    * @return A new Builder pre-populated with sensible defaults.
    */
   public static Builder builder() {
@@ -71,6 +86,12 @@ public record BrowserSettings(
     private Handler unavailableHandler = Defaults::unavailable;
 
     /**
+     * Creates a builder with the defaults.
+     */
+    public Builder() {
+    }
+
+    /**
      * Returns a new {@link BrowserSettings}, using the default cookie transport for any reader or writer that was not
      * set.
      *
@@ -95,81 +116,184 @@ public record BrowserSettings(
           logoutPath, logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler);
     }
 
+    /**
+     * Sets the name of the access token cookie. Defaults to {@code access_token}. Unused when a token reader and writer
+     * are set.
+     *
+     * @param value The cookie name.
+     * @return This builder.
+     */
     public Builder accessTokenCookieName(String value) {
       this.accessTokenCookieName = Objects.requireNonNull(value, "accessTokenCookieName must not be null");
       return this;
     }
 
+    /**
+     * Sets the path the IdP redirects to after a login. Defaults to {@code /oidc/return}.
+     *
+     * @param value The path.
+     * @return This builder.
+     */
     public Builder callbackPath(String value) {
       this.callbackPath = value;
       return this;
     }
 
+    /**
+     * Sets the page shown when a login fails. Defaults to {@code /}. The redirect adds the {@code oidc_error} and
+     * {@code oidc_error_description} query parameters.
+     *
+     * @param value The page.
+     * @return This builder.
+     */
     public Builder errorPage(String value) {
       this.errorPage = value;
       return this;
     }
 
+    /**
+     * Sets the handler for a request that is denied because the user lacks a required role.
+     * Defaults to a plain 403 page.
+     *
+     * @param value The handler.
+     * @return This builder.
+     */
     public Builder forbiddenHandler(Handler value) {
       this.forbiddenHandler = value;
       return this;
     }
 
+    /**
+     * Sets the name of the id token cookie. Defaults to {@code id_token}.
+     * Unused when a token reader and writer are set.
+     *
+     * @param value The cookie name.
+     * @return This builder.
+     */
     public Builder idTokenCookieName(String value) {
       this.idTokenCookieName = Objects.requireNonNull(value, "idTokenCookieName must not be null");
       return this;
     }
 
+    /**
+     * Sets the path that starts a login. Defaults to {@code /login}.
+     *
+     * @param value The path.
+     * @return This builder.
+     */
     public Builder loginPath(String value) {
       this.loginPath = value;
       return this;
     }
 
+    /**
+     * Sets the path that starts a logout. Defaults to {@code /logout}.
+     *
+     * @param value The path.
+     * @return This builder.
+     */
     public Builder logoutPath(String value) {
       this.logoutPath = value;
       return this;
     }
 
+    /**
+     * Sets the path the IdP redirects to after a logout. Defaults to {@code /oidc/logout-return}.
+     *
+     * @param value The path.
+     * @return This builder.
+     */
     public Builder logoutReturnPath(String value) {
       this.logoutReturnPath = value;
       return this;
     }
 
+    /**
+     * Sets the page shown after a login when there is no safe URL to return to. Defaults to {@code /}.
+     *
+     * @param value The page.
+     * @return This builder.
+     */
     public Builder postLoginPage(String value) {
       this.postLoginPage = value;
       return this;
     }
 
+    /**
+     * Sets the page shown after a logout. Defaults to {@code /}.
+     *
+     * @param value The page.
+     * @return This builder.
+     */
     public Builder postLogoutPage(String value) {
       this.postLogoutPage = value;
       return this;
     }
 
+    /**
+     * Sets the name of the refresh token cookie. Defaults to {@code refresh_token}. Unused when a token reader and
+     * writer are set.
+     *
+     * @param value The cookie name.
+     * @return This builder.
+     */
     public Builder refreshTokenCookieName(String value) {
       this.refreshTokenCookieName = Objects.requireNonNull(value, "refreshTokenCookieName must not be null");
       return this;
     }
 
+    /**
+     * Sets the name of the cookie that holds the URL to return to after login. Defaults to {@code oidc_return_to}.
+     *
+     * @param value The cookie name.
+     * @return This builder.
+     */
     public Builder returnToCookieName(String value) {
       this.returnToCookieName = value;
       return this;
     }
 
+    /**
+     * Sets the name of the cookie that holds the state and PKCE code verifier during login. Defaults to
+     * {@code oidc_state}.
+     *
+     * @param value The cookie name.
+     * @return This builder.
+     */
     public Builder stateCookieName(String value) {
       this.stateCookieName = value;
       return this;
     }
 
+    /**
+     * Sets the reader that takes the tokens from a request. Defaults to a cookie reader.
+     *
+     * @param value The token reader.
+     * @return This builder.
+     */
     public Builder tokenReader(TokenReader value) {
       this.tokenReader = value;
       return this;
     }
 
+    /**
+     * Sets the writer that puts the tokens on a response. Defaults to a cookie writer.
+     *
+     * @param value The token writer.
+     * @return This builder.
+     */
     public Builder tokenWriter(TokenWriter value) {
       this.tokenWriter = value;
       return this;
     }
 
+    /**
+     * Sets the handler for a request that cannot be authenticated because the IdP is unreachable. Defaults to a plain
+     * 503 page.
+     *
+     * @param value The handler.
+     * @return This builder.
+     */
     public Builder unavailableHandler(Handler value) {
       this.unavailableHandler = value;
       return this;

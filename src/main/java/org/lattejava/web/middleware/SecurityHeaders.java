@@ -50,6 +50,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Creates an instance with the secure defaults.
+   *
    * @return A new instance with every header set to its most-secure default value. The Content-Security-Policy default
    *     is {@code CSP.defaults().build()}.
    */
@@ -68,6 +70,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Creates an instance that sets no headers.
+   *
    * @return A new instance with no headers set. Installed as-is it emits nothing; add headers with the per-header
    *     methods.
    */
@@ -76,6 +80,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Content-Security-Policy header from a builder.
+   *
    * @param csp The Content-Security-Policy builder, or {@code null} to clear the header.
    * @return A new instance with the Content-Security-Policy set to {@code csp.build()} (or cleared when {@code null}).
    */
@@ -84,6 +90,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Content-Security-Policy header.
+   *
    * @param value The Content-Security-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Content-Security-Policy set to {@code value}.
    */
@@ -94,6 +102,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Cross-Origin-Embedder-Policy header.
+   *
    * @param value The Cross-Origin-Embedder-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Cross-Origin-Embedder-Policy set to {@code value}.
    */
@@ -104,6 +114,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Cross-Origin-Opener-Policy header.
+   *
    * @param value The Cross-Origin-Opener-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Cross-Origin-Opener-Policy set to {@code value}.
    */
@@ -114,6 +126,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Cross-Origin-Resource-Policy header.
+   *
    * @param value The Cross-Origin-Resource-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Cross-Origin-Resource-Policy set to {@code value}.
    */
@@ -167,6 +181,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Permissions-Policy header.
+   *
    * @param value The Permissions-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Permissions-Policy set to {@code value}.
    */
@@ -177,6 +193,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Referrer-Policy header.
+   *
    * @param value The Referrer-Policy header value, or {@code null} to clear the header.
    * @return A new instance with the Referrer-Policy set to {@code value}.
    */
@@ -187,6 +205,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the Strict-Transport-Security header.
+   *
    * @param value The Strict-Transport-Security header value, or {@code null} to clear the header.
    * @return A new instance with the Strict-Transport-Security set to {@code value}.
    */
@@ -197,6 +217,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the X-Content-Type-Options header.
+   *
    * @param value The X-Content-Type-Options header value, or {@code null} to clear the header.
    * @return A new instance with the X-Content-Type-Options set to {@code value}.
    */
@@ -207,6 +229,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the X-Frame-Options header.
+   *
    * @param value The X-Frame-Options header value, or {@code null} to clear the header.
    * @return A new instance with the X-Frame-Options set to {@code value}.
    */
@@ -217,6 +241,8 @@ public class SecurityHeaders implements Middleware {
   }
 
   /**
+   * Sets the X-XSS-Protection header.
+   *
    * @param value The X-XSS-Protection header value, or {@code null} to clear the header.
    * @return A new instance with the X-XSS-Protection set to {@code value}.
    */

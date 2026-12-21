@@ -21,6 +21,8 @@ public interface BodyHandler<T> {
    * @param res  The response.
    * @param body The parsed body, or {@code null} if the {@link BodySupplier} signaled an empty (but valid) body. The
    *             handler decides whether a {@code null} body is acceptable.
+   *
+   * @throws Exception If the handler fails.
    */
   void handle(HTTPRequest req, HTTPResponse res, T body) throws Exception;
 }

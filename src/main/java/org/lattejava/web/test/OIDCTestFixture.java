@@ -245,6 +245,9 @@ public class OIDCTestFixture {
 
   /**
    * Output of the authorize step. {@code state} doubles as the PKCE code-verifier under Latte's single-value scheme.
+   *
+   * @param code  The authorization code.
+   * @param state The state value sent on the authorize request.
    */
   public record AuthorizationCode(String code, String state) {
   }
@@ -252,6 +255,10 @@ public class OIDCTestFixture {
   /**
    * Where a redirect walk stopped: the authorization code when the chain reached the redirect URI, otherwise the last
    * {@code Location} and status code.
+   *
+   * @param code           The authorization code, or {@code null} if the chain did not reach the redirect URI.
+   * @param lastLocation   The last {@code Location} header seen.
+   * @param lastStatusCode The status code of the last response.
    */
   public record Result(String code, String lastLocation, int lastStatusCode) {
   }

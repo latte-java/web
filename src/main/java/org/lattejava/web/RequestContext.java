@@ -59,6 +59,8 @@ public final class RequestContext {
   }
 
   /**
+   * Returns the current request.
+   *
    * @return The request being handled on the current thread.
    * @throws IllegalStateException if called outside a request.
    */
@@ -68,6 +70,8 @@ public final class RequestContext {
   }
 
   /**
+   * Returns the current response.
+   *
    * @return The response being handled on the current thread.
    * @throws IllegalStateException if called outside a request.
    */

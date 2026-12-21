@@ -22,6 +22,12 @@ public class WebTestAsserter {
   private final HttpResponse<byte[]> response;
   private final WebTest tester;
 
+  /**
+   * Creates an asserter for a response.
+   *
+   * @param tester   The tester that sent the request.
+   * @param response The response.
+   */
   public WebTestAsserter(WebTest tester, HttpResponse<byte[]> response) {
     this.tester = tester;
     this.response = response;

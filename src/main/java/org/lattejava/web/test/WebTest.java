@@ -27,12 +27,33 @@ import static java.nio.charset.StandardCharsets.*;
  */
 @SuppressWarnings("unused")
 public class WebTest {
+  /**
+   * The cookie jar shared by every request this tester sends.
+   */
   public final CookieJar cookies = new CookieJar();
+  /**
+   * The form fields sent as the body of the next request.
+   */
   public final List<Map.Entry<String, String>> formFields = new ArrayList<>();
+  /**
+   * The headers added to the next request.
+   */
   public final List<Map.Entry<String, String>> headers = new ArrayList<>();
+  /**
+   * The port the Web application listens on.
+   */
   public final int port;
+  /**
+   * The URL parameters added to the query string of the next request.
+   */
   public final List<Map.Entry<String, String>> urlParameters = new ArrayList<>();
+  /**
+   * The body of the next request, or {@code null} for none.
+   */
   public byte[] body;
+  /**
+   * The HTTP client that sends the requests.
+   */
   public HttpClient client;
 
   /**
@@ -85,10 +106,16 @@ public class WebTest {
     return URI.create(builder.toString());
   }
 
+  /**
+   * Removes every cookie from the jar.
+   */
   public void clearCookies() {
     cookies.clear();
   }
 
+  /**
+   * Clears the body, form fields, headers and URL parameters.
+   */
   public void clearRequestState() {
     body = null;
     formFields.clear();
@@ -166,6 +193,9 @@ public class WebTest {
     return send("PUT", path);
   }
 
+  /**
+   * Replaces the HTTP client with a new one and closes the old one.
+   */
   public void replaceClient() {
     HttpClient old = client;
     client = newHttpClient();

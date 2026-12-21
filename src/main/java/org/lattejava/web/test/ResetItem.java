@@ -10,7 +10,16 @@ package org.lattejava.web.test;
  * @author Brian Pontarelli
  */
 public enum ResetItem {
+  /**
+   * Clears the cookie jar.
+   */
   Cookies,
+  /**
+   * Replaces the HTTP client with a new one.
+   */
   HttpClient,
+  /**
+   * Clears the request state: the body, form fields, headers and URL parameters.
+   */
   Request
 }

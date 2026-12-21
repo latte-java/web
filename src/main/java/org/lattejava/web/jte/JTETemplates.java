@@ -30,7 +30,7 @@ import module org.lattejava.http;
  * When a {@link Map} is supplied, its entries are bound to template parameters named using the map key.
  * <p>
  * The default constructor configures a {@link TemplateEngine} that reads {@code .jte} sources from {@code web/templates}
- * relative to the working directory. It does not follow {@link Web#baseDir(Path)}; pass
+ * relative to the working directory. It does not follow {@link org.lattejava.web.Web#baseDir(Path)}; pass
  * {@code baseDir.resolve("templates")} to {@link #JTETemplates(Path)} to keep templates beside messages and static
  * files. For deployed applications, supply a custom {@link TemplateEngine} (for example, a precompiled engine) via
  * {@link #JTETemplates(TemplateEngine)}.

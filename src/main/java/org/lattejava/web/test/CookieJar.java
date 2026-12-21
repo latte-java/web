@@ -20,8 +20,14 @@ import module org.lattejava.http;
  * @author Brian Pontarelli
  */
 public final class CookieJar {
+  /**
+   * The cookies in the jar, keyed by name.
+   */
   public final Map<String, Cookie> cookies = new LinkedHashMap<>();
 
+  /**
+   * Creates an empty jar.
+   */
   public CookieJar() {
   }
 

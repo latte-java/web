@@ -15,7 +15,16 @@ package org.lattejava.web.test;
  * @author Brian Pontarelli
  */
 public abstract class BodyAsserter {
+  /**
+   * The response body, or {@code null}.
+   */
   protected byte[] body;
+
+  /**
+   * Creates an asserter with no body.
+   */
+  protected BodyAsserter() {
+  }
 
   /**
    * Sets the response body to assert against. Called by {@link WebTestAsserter} before the consumer runs.

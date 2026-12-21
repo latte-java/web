@@ -11,14 +11,28 @@ package org.lattejava.web;
  * @author Brian Pontarelli
  */
 public class ServiceUnavailableException extends HTTPException {
+  /**
+   * Creates an exception with no message.
+   */
   public ServiceUnavailableException() {
     super(503);
   }
 
+  /**
+   * Creates an exception with a message.
+   *
+   * @param message The message.
+   */
   public ServiceUnavailableException(String message) {
     super(503, message);
   }
 
+  /**
+   * Creates an exception with a message and a cause.
+   *
+   * @param message The message.
+   * @param cause   The cause.
+   */
   public ServiceUnavailableException(String message, Throwable cause) {
     super(503, message, cause);
   }

@@ -35,10 +35,19 @@ public class JSONBodyAsserter extends BodyAsserter {
   private Object root;
   private boolean unorderedArrays;
 
+  /**
+   * Creates an asserter that compares arrays as unordered multisets.
+   */
   public JSONBodyAsserter() {
     this(true);
   }
 
+  /**
+   * Creates an asserter.
+   *
+   * @param unorderedArrays {@code true} to compare arrays as unordered multisets, {@code false} to compare them by
+   *                        position.
+   */
   public JSONBodyAsserter(boolean unorderedArrays) {
     this.unorderedArrays = unorderedArrays;
   }

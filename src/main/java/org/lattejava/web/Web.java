@@ -29,6 +29,9 @@ public class Web implements AutoCloseable, Configurable<Web> {
   private Handler missingHandler;
   private Thread shutdownHook;
 
+  /**
+   * Creates a Web application with no routes and no middleware.
+   */
   public Web() {
     this.isChild = false;
     this.pathPrefix = "";

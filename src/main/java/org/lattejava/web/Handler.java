@@ -13,5 +13,12 @@ import module org.lattejava.http;
  */
 @FunctionalInterface
 public interface Handler {
+  /**
+   * Handles the request.
+   *
+   * @param req The request.
+   * @param res The response.
+   * @throws Exception If the handler fails.
+   */
   void handle(HTTPRequest req, HTTPResponse res) throws Exception;
 }

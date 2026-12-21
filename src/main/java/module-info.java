@@ -2,6 +2,9 @@
  * Copyright (c) 2025-2026 The Latte Project
  * SPDX-License-Identifier: MIT
  */
+/**
+ * The Latte web framework: routing, middleware, OIDC, JTE templates and test helpers.
+ */
 module org.lattejava.web {
   requires gg.jte;
   requires gg.jte.runtime;

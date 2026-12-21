@@ -255,6 +255,8 @@ public final class Messages {
   }
 
   /**
+   * Checks whether the key is defined.
+   *
    * @param key The message key.
    * @return {@code true} if a file in the lookup chain defines the key.
    */
@@ -264,6 +266,8 @@ public final class Messages {
   }
 
   /**
+   * Returns the locale.
+   *
    * @return The locale messages are looked up for.
    */
   public Locale locale() {

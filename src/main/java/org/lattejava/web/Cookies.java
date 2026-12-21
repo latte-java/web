@@ -64,6 +64,14 @@ public final class Cookies {
     this.encryptionKeys = encryptionKeys;
   }
 
+  /**
+   * Creates a helper that can encrypt cookies with AES-256-GCM. The first key encrypts. Every key is tried on decrypt,
+   * so older keys can stay in the list while they are rotated out.
+   *
+   * @param keys The raw AES keys, each 32 bytes, with the current key first.
+   * @return The helper.
+   * @throws IllegalArgumentException if no key is given or a key is not 32 bytes.
+   */
   public static Cookies encryptionKeys(byte[]... keys) {
     if (keys.length == 0) {
       throw new IllegalArgumentException("At least one encryption key is required; use Cookies.newInstance() for the no-encryption case");
@@ -78,10 +86,24 @@ public final class Cookies {
     return new Cookies(List.copyOf(list));
   }
 
+  /**
+   * Creates a helper that can encrypt cookies with AES-256-GCM. See {@link #encryptionKeys(byte[]...)}.
+   *
+   * @param keys The AES-256 keys, with the current key first.
+   * @return The helper.
+   * @throws IllegalArgumentException if no key is given or a key is not a 32-byte AES key.
+   */
   public static Cookies encryptionKeys(SecretKey... keys) {
     return encryptionKeys(Arrays.asList(keys));
   }
 
+  /**
+   * Creates a helper that can encrypt cookies with AES-256-GCM. See {@link #encryptionKeys(byte[]...)}.
+   *
+   * @param keys The AES-256 keys, with the current key first.
+   * @return The helper.
+   * @throws IllegalArgumentException if no key is given or a key is not a 32-byte AES key.
+   */
   public static Cookies encryptionKeys(List<SecretKey> keys) {
     if (keys.isEmpty()) {
       throw new IllegalArgumentException("At least one encryption key is required; use Cookies.newInstance() for the no-encryption case");
@@ -98,6 +120,11 @@ public final class Cookies {
     return new Cookies(List.copyOf(keys));
   }
 
+  /**
+   * Creates a helper with no encryption keys. It reads and writes plain cookies only.
+   *
+   * @return The helper.
+   */
   public static Cookies newInstance() {
     return new Cookies(List.of());
   }
@@ -146,18 +173,40 @@ public final class Cookies {
     return name.regionMatches(true, 0, prefix, 0, prefix.length());
   }
 
+  /**
+   * Starts clearing a cookie. Call {@link ClearBuilder#from(HTTPRequest, HTTPResponse)} to write the change.
+   *
+   * @param name The cookie name.
+   * @return A builder for the clear.
+   */
   public ClearBuilder clear(String name) {
     return new ClearBuilder(name);
   }
 
+  /**
+   * Starts reading a cookie. Call {@link ReadBuilder#from(HTTPRequest)} to get the value.
+   *
+   * @param name The cookie name.
+   * @return A builder for the read.
+   */
   public ReadBuilder read(String name) {
     return new ReadBuilder(this, name);
   }
 
+  /**
+   * Starts writing a cookie. Call {@link WriteBuilder#to(HTTPRequest, HTTPResponse)} to write it.
+   *
+   * @param name  The cookie name.
+   * @param value The cookie value.
+   * @return A builder for the write.
+   */
   public PlainWriteBuilder write(String name, String value) {
     return new PlainWriteBuilder(this, name, value);
   }
 
+  /**
+   * Builds the response cookie that tells the browser to delete a cookie. The path defaults to {@code /}.
+   */
   public static final class ClearBuilder {
     private final String name;
     private String domain;
@@ -167,11 +216,23 @@ public final class Cookies {
       this.name = name;
     }
 
+    /**
+     * Sets the domain of the cookie to clear. It must match the domain the cookie was written with.
+     *
+     * @param d The domain.
+     * @return This builder.
+     */
     public ClearBuilder domain(String d) {
       this.domain = d;
       return this;
     }
 
+    /**
+     * Adds the cookie that clears the browser's copy to the response.
+     *
+     * @param req The request.
+     * @param res The response.
+     */
     public void from(HTTPRequest req, HTTPResponse res) {
       Cookie c = new Cookie(name, "");
       c.setPath(path);
@@ -185,12 +246,22 @@ public final class Cookies {
       res.addCookie(c);
     }
 
+    /**
+     * Sets the path of the cookie to clear. It must match the path the cookie was written with.
+     *
+     * @param p The path.
+     * @return This builder.
+     */
     public ClearBuilder path(String p) {
       this.path = p;
       return this;
     }
   }
 
+  /**
+   * Reads a cookie and decrypts its value. Reading throws {@link CookieIntegrityException} when the value cannot be
+   * authenticated.
+   */
   public static final class EncryptedReadBuilder extends ReadBuilder {
     EncryptedReadBuilder(Cookies cookies, String name) {
       super(cookies, name);
@@ -211,6 +282,9 @@ public final class Cookies {
     }
   }
 
+  /**
+   * Writes a cookie with its value encrypted under the first configured key.
+   */
   public static final class EncryptedWriteBuilder extends WriteBuilder<EncryptedWriteBuilder> {
     EncryptedWriteBuilder(WriteBuilder<?> src) {
       super(src);
@@ -233,6 +307,9 @@ public final class Cookies {
     }
   }
 
+  /**
+   * Writes a cookie with its value as given.
+   */
   public static final class PlainWriteBuilder extends WriteBuilder<PlainWriteBuilder> {
     PlainWriteBuilder(Cookies cookies, String name, String value) {
       super(cookies, name, value);
@@ -249,6 +326,9 @@ public final class Cookies {
     }
   }
 
+  /**
+   * Reads a cookie value as the browser sent it.
+   */
   public static class ReadBuilder {
     final Cookies cookies;
     final String name;
@@ -258,6 +338,12 @@ public final class Cookies {
       this.name = name;
     }
 
+    /**
+     * Switches to reading an encrypted cookie.
+     *
+     * @return A builder that decrypts the value.
+     * @throws IllegalStateException if the helper has no encryption keys.
+     */
     public EncryptedReadBuilder encrypted() {
       if (cookies.encryptionKeys.isEmpty()) {
         throw new IllegalStateException("Cookies helper was not configured with encryption keys");
@@ -265,12 +351,25 @@ public final class Cookies {
       return new EncryptedReadBuilder(cookies, name);
     }
 
+    /**
+     * Reads the cookie from the request.
+     *
+     * @param req The request.
+     * @return The cookie value, or {@code null} if the request has no such cookie.
+     */
     public String from(HTTPRequest req) {
       Cookie c = req.getCookie(name);
       return c != null ? c.value : null;
     }
   }
 
+  /**
+   * Collects the attributes of a cookie to write. The defaults are {@code Path=/}, {@code HttpOnly},
+   * {@code SameSite=Strict}, no {@code Max-Age} and no {@code Domain}. {@code Secure} follows the request scheme unless
+   * it is set or the cookie name has a prefix that requires it.
+   *
+   * @param <T> The concrete builder type.
+   */
   public static abstract class WriteBuilder<T extends WriteBuilder<T>> {
     final Cookies cookies;
     final String name;
@@ -300,11 +399,23 @@ public final class Cookies {
       this.secure = src.secure;
     }
 
+    /**
+     * Sets the {@code Domain} attribute.
+     *
+     * @param d The domain.
+     * @return This builder.
+     */
     public T domain(String d) {
       this.domain = d;
       return self();
     }
 
+    /**
+     * Switches to writing the value encrypted. The attributes set so far are kept.
+     *
+     * @return A builder that encrypts the value.
+     * @throws IllegalStateException if the helper has no encryption keys.
+     */
     public EncryptedWriteBuilder encrypted() {
       if (cookies.encryptionKeys.isEmpty()) {
         throw new IllegalStateException("Cookies helper was not configured with encryption keys");
@@ -312,31 +423,68 @@ public final class Cookies {
       return new EncryptedWriteBuilder(this);
     }
 
+    /**
+     * Sets the {@code HttpOnly} attribute. Defaults to {@code true}.
+     *
+     * @param b {@code true} to hide the cookie from scripts.
+     * @return This builder.
+     */
     public T httpOnly(boolean b) {
       this.httpOnly = b;
       return self();
     }
 
+    /**
+     * Sets the {@code Max-Age} attribute. Without it the cookie lasts for the browser session.
+     *
+     * @param d The lifetime of the cookie.
+     * @return This builder.
+     */
     public T maxAge(Duration d) {
       this.maxAge = d;
       return self();
     }
 
+    /**
+     * Sets the {@code Path} attribute. Defaults to {@code /}.
+     *
+     * @param p The path.
+     * @return This builder.
+     */
     public T path(String p) {
       this.path = p;
       return self();
     }
 
+    /**
+     * Sets the {@code SameSite} attribute. Defaults to {@code Strict}.
+     *
+     * @param s The {@code SameSite} value.
+     * @return This builder.
+     */
     public T sameSite(Cookie.SameSite s) {
       this.sameSite = s;
       return self();
     }
 
+    /**
+     * Sets the {@code Secure} attribute. Without this call it follows the request scheme.
+     *
+     * @param b {@code true} to send the cookie over HTTPS only.
+     * @return This builder.
+     */
     public T secure(boolean b) {
       this.secure = b;
       return self();
     }
 
+    /**
+     * Adds the cookie to the response.
+     *
+     * @param req The request.
+     * @param res The response.
+     * @throws IllegalStateException if an attribute conflicts with the prefix of the cookie name.
+     */
     public abstract void to(HTTPRequest req, HTTPResponse res);
 
     Cookie buildCookie(HTTPRequest req, String wireValue) {
@@ -354,6 +502,11 @@ public final class Cookies {
       return c;
     }
 
+    /**
+     * Returns this builder as its concrete type.
+     *
+     * @return This builder.
+     */
     protected abstract T self();
   }
 }

@@ -27,6 +27,9 @@ public class JSONTools {
   /**
    * The text form of a scalar JSON value, mirroring the loose text comparison of
    * {@link JSONBodyAsserter#hasValue(String, String)}. Containers have no text form and yield the empty string.
+   *
+   * @param node The parsed JSON value.
+   * @return The text form, or the empty string for an object or an array.
    */
   public static String asText(Object node) {
     return switch (node) {
@@ -41,6 +44,9 @@ public class JSONTools {
    * Converts a record or a POJO with public fields to a JSON object shape via reflection. Null-valued components and
    * fields are omitted, mirroring the <code>json</code> library's {@code omitNulls} default. Fails with
    * {@link AssertionError} if the type is neither a record nor a class with public fields, or if reflection is denied.
+   *
+   * @param value The record or POJO.
+   * @return A map from each component or field name to its JSON value.
    */
   public static Object objectToJSONMap(Object value) {
     Class<?> type = value.getClass();
@@ -87,6 +93,10 @@ public class JSONTools {
    * the document is wrapped in a single-key envelope before parsing; this lets bodies be any JSON value (object, array,
    * or scalar). Fails with {@link AssertionError}, naming {@code label}, when {@code json} is {@code null} or
    * malformed.
+   *
+   * @param json  The JSON document.
+   * @param label The name used for the document in failure messages.
+   * @return The parsed value.
    */
   public static Object parse(String json, String label) {
     if (json == null) {
@@ -104,6 +114,12 @@ public class JSONTools {
     }
   }
 
+  /**
+   * Parses an array index.
+   *
+   * @param token The text to parse.
+   * @return The index, or {@code -1} if the text is not an integer.
+   */
   public static int parseIndex(String token) {
     try {
       return Integer.parseInt(token);
@@ -118,6 +134,10 @@ public class JSONTools {
    * values are escaped as <code>$${</code> so the output can be written as an expected JSON file; preserved tokens
    * ({@link ExpectedJSONFile.Placeholder} and {@link Verbatim} nodes) are rendered exactly as they appeared in the
    * file.
+   *
+   * @param node         The parsed JSON value.
+   * @param escapeTokens {@code true} to escape literal <code>${</code> sequences.
+   * @return The pretty-printed JSON text.
    */
   public static String prettify(Object node, boolean escapeTokens) {
     return JSONWriter.acquire(false, true).anyElement(unwrap(node, escapeTokens)).finishString();
@@ -125,6 +145,9 @@ public class JSONTools {
 
   /**
    * Renders a parsed JSON value back to compact JSON text for failure messages, via the vendored {@code JSONWriter}.
+   *
+   * @param node The parsed JSON value.
+   * @return The compact JSON text.
    */
   public static String stringify(Object node) {
     return JSONWriter.acquire(false, false).anyElement(unwrap(node, false)).finishString();
@@ -133,6 +156,9 @@ public class JSONTools {
   /**
    * Normalizes an expected Java value to the natural JSON shape produced by the parser, so comparisons see identical
    * types on both sides (all JSON integers are {@link Long}, all JSON decimals are {@link BigDecimal}, and so on).
+   *
+   * @param value The Java value.
+   * @return The value in its natural JSON shape.
    */
   public static Object toJSONObject(Object value) {
     return switch (value) {
@@ -200,6 +226,10 @@ public class JSONTools {
    * Normalizes a tree to the natural shapes {@code JSONWriter} writes: {@link ExpectedJSONFile.Placeholder} and
    * {@link Verbatim} nodes become their original file text, and literal <code>${</code> sequences in string values are
    * escaped as <code>$${</code> when {@code escapeTokens} is {@code true}.
+   *
+   * @param node         The tree to normalize.
+   * @param escapeTokens {@code true} to escape literal <code>${</code> sequences.
+   * @return The normalized tree.
    */
   public static Object unwrap(Object node, boolean escapeTokens) {
     return switch (node) {
@@ -227,6 +257,9 @@ public class JSONTools {
   /**
    * Writes a tree to an expected JSON file as pretty-printed JSON with token escaping and a trailing newline, creating
    * parent directories as needed.
+   *
+   * @param file The file to write.
+   * @param tree The tree to write.
    */
   public static void write(Path file, Object tree) {
     try {

@@ -13,6 +13,12 @@ public class FilteredMiddleware implements Middleware {
   private final Middleware middleware;
   private final String prefix;
 
+  /**
+   * Creates a middleware that runs only for paths under a prefix.
+   *
+   * @param prefix     The path prefix.
+   * @param middleware The middleware to run for matching requests.
+   */
   public FilteredMiddleware(String prefix, Middleware middleware) {
     this.middleware = middleware;
     this.prefix = prefix;

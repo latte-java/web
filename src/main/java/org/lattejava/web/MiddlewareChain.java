@@ -14,5 +14,12 @@ import module org.lattejava.http;
  */
 @FunctionalInterface
 public interface MiddlewareChain {
+  /**
+   * Invokes the next middleware, or the handler if no middlewares remain.
+   *
+   * @param req The request.
+   * @param res The response.
+   * @throws Exception If a downstream middleware or the handler fails.
+   */
   void next(HTTPRequest req, HTTPResponse res) throws Exception;
 }

@@ -12,5 +12,12 @@ package org.lattejava.web;
  */
 @FunctionalInterface
 public interface Injector {
+  /**
+   * Returns an instance of the given type.
+   *
+   * @param <T>  The type of the instance.
+   * @param type The class of the instance.
+   * @return The instance.
+   */
   <T> T get(Class<T> type);
 }

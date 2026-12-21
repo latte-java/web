@@ -11,14 +11,28 @@ package org.lattejava.web;
  * @author Brian Pontarelli
  */
 public class BadRequestException extends HTTPException {
+  /**
+   * Creates an exception with no message.
+   */
   public BadRequestException() {
     super(400);
   }
 
+  /**
+   * Creates an exception with a message.
+   *
+   * @param message The message.
+   */
   public BadRequestException(String message) {
     super(400, message);
   }
 
+  /**
+   * Creates an exception with a message and a cause.
+   *
+   * @param message The message.
+   * @param cause   The cause.
+   */
   public BadRequestException(String message, Throwable cause) {
     super(400, message, cause);
   }

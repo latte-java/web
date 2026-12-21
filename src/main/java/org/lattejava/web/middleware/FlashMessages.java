@@ -36,6 +36,12 @@ import module org.lattejava.web;
 public class FlashMessages implements Middleware {
   private static final Cookies COOKIES = Cookies.newInstance();
 
+  /**
+   * Creates the middleware.
+   */
+  public FlashMessages() {
+  }
+
   private static String value(HTTPRequest req) {
     Cookie cookie = req.getCookie(Flash.COOKIE_NAME);
     return cookie != null ? cookie.value : null;

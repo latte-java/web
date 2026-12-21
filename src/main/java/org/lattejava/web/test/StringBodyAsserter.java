@@ -15,6 +15,12 @@ import module java.base;
 public class StringBodyAsserter extends BodyAsserter {
   private String string;
 
+  /**
+   * Creates an asserter with no body.
+   */
+  public StringBodyAsserter() {
+  }
+
   @Override
   public void body(byte[] body) {
     super.body(body);

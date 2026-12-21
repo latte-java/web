@@ -44,7 +44,13 @@ public class ExceptionHandler implements Middleware {
     }
   };
 
+  /**
+   * The renderer used for any {@link HTTPException} that has no more-specific renderer.
+   */
   protected final ErrorRenderer defaultRenderer;
+  /**
+   * The per-type renderers, keyed by exception class.
+   */
   protected final Map<Class<? extends Throwable>, ErrorRenderer> renderersByException;
 
   /**
