@@ -16,9 +16,11 @@ import module org.lattejava.web;
  * Safe methods ({@code GET}, {@code HEAD}, {@code OPTIONS}) always pass through unchecked. For unsafe methods:
  * <ul>
  *   <li>A missing {@code Origin} header is allowed when {@code requireOrigin} is {@code false}
- *       (the default) — non-browser clients such as curl and build tools don't auto-attach cookies,
- *       so there is no CSRF vector to defend against.</li>
- *   <li>A present {@code Origin} header must match either one of the configured {@code allowedOrigins}
+ *       (the default) for compatibility with clients that omit it. For cookie-authenticated browser routes,
+ *       set {@code requireOrigin} to {@code true} when clients send the header reliably. Otherwise, protect
+ *       requests that omit it with an independent CSRF check.</li>
+ *   <li>A present {@code Origin} header must occur once, contain only an origin (optional trailing slash),
+ *       and match either one of the configured {@code allowedOrigins}
  *       or, when unconfigured, the request's own {@link HTTPRequest#getBaseURL() base URL}. A mismatch, or an
  *       {@code Origin} that cannot be parsed, returns 403.</li>
  * </ul>
@@ -130,13 +132,8 @@ public class OriginChecks implements Middleware {
 
   private static URI tryNormalize(String s) {
     try {
-      URI uri = URI.create(s);
-      if (uri.getScheme() == null || uri.getHost() == null) {
-        return null;
-      }
-
-      return canonicalize(uri);
-    } catch (Exception e) {
+      return normalizeStrict(URI.create(s));
+    } catch (IllegalArgumentException e) {
       return null;
     }
   }
@@ -148,8 +145,8 @@ public class OriginChecks implements Middleware {
       return;
     }
 
-    String originHeader = req.getHeader("Origin");
-    if (originHeader == null) {
+    List<String> origins = req.getHeaders("Origin");
+    if (origins == null) {
       if (requireOrigin) {
         res.setStatus(403);
         return;
@@ -159,7 +156,7 @@ public class OriginChecks implements Middleware {
       return;
     }
 
-    URI origin = tryNormalize(originHeader);
+    URI origin = origins.size() == 1 ? tryNormalize(origins.getFirst()) : null;
     if (origin == null) {
       res.setStatus(403);
       return;
