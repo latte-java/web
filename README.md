@@ -2,7 +2,7 @@
 
 ### Latest versions
 
-* Latest stable version: `0.14.0`
+* Latest stable version: `0.14.2`
 
 A simple, yet powerful, web framework for Java projects, built to work best with Latte. It runs on the [Latte HTTP server](https://github.com/latte-java/http), so every request is handled on a virtual thread with plain blocking I/O.
 
@@ -19,7 +19,17 @@ latte init web
 Or add it to an existing Latte project's build file:
 
 ```groovy
-dependency(id: "org.lattejava:web:0.14.0")
+dependency(id: "org.lattejava:web:0.14.2")
+```
+
+For Maven projects, add this dependency to `pom.xml`:
+
+```xml
+<dependency>
+  <groupId>org.lattejava</groupId>
+  <artifactId>web</artifactId>
+  <version>0.14.2</version>
+</dependency>
 ```
 
 This library requires Java 25 or newer.
