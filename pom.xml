@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.lattejava</groupId>
   <artifactId>web</artifactId>
-  <version>0.14.1</version>
+  <version>0.14.2</version>
   <name>web</name>
   <description>Latte's high performance, lightweight web framework</description>
   <url>https://lattejava.org/web/</url>
@@ -51,7 +51,7 @@
     <dependency>
       <groupId>org.lattejava</groupId>
       <artifactId>http</artifactId>
-      <version>0.4.1</version>
+      <version>0.4.2</version>
       <type>jar</type>
       <scope>compile</scope>
       <optional>false</optional>

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-21
+
+### Fixed
+
+- On unsafe requests, `OriginChecks` now returns 403 for repeated `Origin` headers and for values containing user information, a non-root path, a query or a fragment. A single trailing slash is still accepted. The `requireOrigin` setting still controls requests without the header.
+
+### Changed
+
+- Updated `org.lattejava:http` to `0.4.2`. Response headers, cookies, status messages and trailers now reject additional ASCII control characters. Check any values copied into response fields from external sources when upgrading.
+
+## [0.14.1] - 2026-12-21
+
 ### Changed
 
 - **Breaking:** `AuthChallenge.unauthenticated` no longer takes a `retryable` argument, and the `ssr` profile no longer answers an invalid access token with a meta-refresh page that reloads the URL with a `csroidcredirect` parameter. That page existed to get the `SameSite=Strict` refresh token sent on a second request. With a `Lax` refresh token the first request has it, so the request refreshes or redirects to the login path directly. A custom `AuthChallenge` must drop the parameter.
@@ -96,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Flash` wrapper around the `flash` cookie for messages that survive a redirect, plus the `FlashMessages` middleware that keeps the cookie in step with the request.
 - Dependency injection support. Register an `Injector` with `Web.injector(...)` and use `Web.inject(...)` to construct `Middleware`, `Handler`, controller handlers, and controller body handlers from any DI framework.
 
-[Unreleased]: https://github.com/latte-java/web/compare/0.8.1...HEAD
+[Unreleased]: https://github.com/latte-java/web/compare/0.14.2...HEAD
+[0.14.2]: https://github.com/latte-java/web/compare/0.14.1...0.14.2
+[0.14.1]: https://github.com/latte-java/web/compare/0.14.0...0.14.1
+[0.14.0]: https://github.com/latte-java/web/compare/0.13.0...0.14.0
 [0.8.1]: https://github.com/latte-java/web/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/latte-java/web/compare/0.7.0...0.8.0
