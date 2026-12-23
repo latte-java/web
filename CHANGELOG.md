@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 ### Added
 
 - Browser logout can now revoke refresh tokens through `BrowserSettings.Builder.refreshTokenRevoker`. Supply a callback that receives the tokens read from the logout request and calls the provider's revocation API. Revocation is off by default.
@@ -121,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Flash` wrapper around the `flash` cookie for messages that survive a redirect, plus the `FlashMessages` middleware that keeps the cookie in step with the request.
 - Dependency injection support. Register an `Injector` with `Web.injector(...)` and use `Web.inject(...)` to construct `Middleware`, `Handler`, controller handlers, and controller body handlers from any DI framework.
 
-[Unreleased]: https://github.com/latte-java/web/compare/0.14.2...HEAD
+[Unreleased]: https://github.com/latte-java/web/compare/0.15.0...HEAD
+[0.15.0]: https://github.com/latte-java/web/compare/0.14.2...0.15.0
 [0.14.2]: https://github.com/latte-java/web/compare/0.14.1...0.14.2
 [0.14.1]: https://github.com/latte-java/web/compare/0.14.0...0.14.1
 [0.14.0]: https://github.com/latte-java/web/compare/0.13.0...0.14.0
