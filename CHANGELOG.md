@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- SSR and SPA requests now use the refresh cookie when the browser has dropped the expired access cookie. Previously the request redirected to login or returned 401 and cleared the remaining cookies. API and custom profiles still require an access token.
+- A request with a refresh token and no access token is now refreshed. A browser drops the access cookie when it expires, so SSR and SPA users were redirected to login or given a 401, with the remaining cookies cleared, each time the access token expired. Requests arriving together after expiry each use the same refresh token, so with one-time-use refresh tokens the ones the provider rejects still clear the session.
 
 ## [0.14.2] - 2026-12-21
 

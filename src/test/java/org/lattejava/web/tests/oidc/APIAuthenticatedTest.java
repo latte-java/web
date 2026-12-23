@@ -157,21 +157,6 @@ public class APIAuthenticatedTest extends BaseOIDCTest {
   }
 
   @Test
-  public void missingAccessToken_refreshHeaderAloneReturns401() throws Exception {
-    // Use case: A refresh header alone cannot authenticate an API request.
-    var tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
-    try (var web = new Web()) {
-      web.install(api.authenticated());
-      web.get("/me", (_, res) -> res.setStatus(200));
-      web.start(PORT);
-
-      var response = send("/me", Map.of("X-Refresh-Token", tokens.refreshToken()));
-      assertEquals(response.statusCode(), 401);
-      assertTrue(response.headers().allValues("X-Access-Token").isEmpty());
-    }
-  }
-
-  @Test
   public void missingAccessToken_returns401() throws Exception {
     // Use case: A request with no access token returns 401.
     OIDC<String> apiOIDC = apiOIDC();
@@ -184,6 +169,22 @@ public class APIAuthenticatedTest extends BaseOIDCTest {
 
       HttpResponse<String> res = send("/api/me", Map.of());
       assertEquals(res.statusCode(), 401);
+    }
+  }
+
+  @Test
+  public void missingAccessToken_validRefresh_refreshesAndWritesHeader() throws Exception {
+    // Use case: A refresh token sent without an access token is refreshed, the handler runs, and the new access token
+    // is returned in a response header.
+    var tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
+    try (var web = new Web()) {
+      web.install(api.authenticated());
+      web.get("/me", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      var response = send("/me", Map.of("X-Refresh-Token", tokens.refreshToken()));
+      assertEquals(response.statusCode(), 200);
+      assertFalse(response.headers().firstValue("X-Access-Token").orElseThrow().isBlank());
     }
   }
 

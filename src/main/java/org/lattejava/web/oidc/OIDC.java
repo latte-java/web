@@ -28,21 +28,23 @@ import org.lattejava.web.oidc.internal.*;
 public class OIDC<U> {
   private static final Map<String, JWKS> JWKS_CACHE = new ConcurrentHashMap<>();
 
-  private final Authentication authentication;
   private final AuthChallenge challenge;
   private final OIDCConfig config;
+  private final TokenReader reader;
   private final Function<JWT, U> translator;
+  private final TokenValidator validator;
   private final TokenWriter writer;
 
   private OIDC(OIDCConfig config, TokenReader reader, TokenWriter writer, AuthChallenge challenge,
-               Function<JWT, U> translator, boolean refreshWithoutAccessToken) {
+               Function<JWT, U> translator) {
     this.config = config;
+    this.reader = reader;
     this.writer = writer;
     this.challenge = challenge;
     this.translator = translator;
 
-    this.authentication = new Authentication(config, reader, writer, challenge, new TokenValidator(config, jwks(config)),
-        refreshWithoutAccessToken);
+    JWKS jwks = jwks(config);
+    this.validator = new TokenValidator(config, jwks);
   }
 
   /**
@@ -77,7 +79,7 @@ public class OIDC<U> {
    * @return The profile instance.
    */
   public static <U> OIDC<U> api(OIDCConfig config, APISettings api, Function<JWT, U> translator) {
-    return new OIDC<>(config, api.tokenReader(), api.tokenWriter(), new StatusChallenge(), translator, false);
+    return new OIDC<>(config, api.tokenReader(), api.tokenWriter(), new StatusChallenge(), translator);
   }
 
   /**
@@ -93,7 +95,7 @@ public class OIDC<U> {
    */
   public static <U> OIDC<U> custom(OIDCConfig config, TokenReader reader, TokenWriter writer, AuthChallenge challenge,
                                    Function<JWT, U> translator) {
-    return new OIDC<>(config, reader, writer, challenge, translator, false);
+    return new OIDC<>(config, reader, writer, challenge, translator);
   }
 
   /**
@@ -173,7 +175,7 @@ public class OIDC<U> {
    * @return The profile instance.
    */
   public static <U> OIDC<U> spa(OIDCConfig config, BrowserSettings browser, Function<JWT, U> translator) {
-    return new OIDC<>(config, browser.tokenReader(), browser.tokenWriter(), new StatusChallenge(), translator, true);
+    return new OIDC<>(config, browser.tokenReader(), browser.tokenWriter(), new StatusChallenge(), translator);
   }
 
   /**
@@ -208,7 +210,7 @@ public class OIDC<U> {
    * @return The profile instance.
    */
   public static <U> OIDC<U> ssr(OIDCConfig config, BrowserSettings browser, Function<JWT, U> translator) {
-    return new OIDC<>(config, browser.tokenReader(), browser.tokenWriter(), new RedirectChallenge(browser), translator, true);
+    return new OIDC<>(config, browser.tokenReader(), browser.tokenWriter(), new RedirectChallenge(browser), translator);
   }
 
   private static JWKS jwks(OIDCConfig config) {
@@ -217,13 +219,11 @@ public class OIDC<U> {
 
   /**
    * Returns a {@link Middleware} that authenticates the request using this profile's transport and challenge.
-   * SSR and SPA profiles can refresh when the browser has dropped the expired access cookie. API and custom
-   * profiles require an access token before attempting refresh.
    *
    * @return The authentication middleware.
    */
   public Middleware authenticated() {
-    return authentication;
+    return new Authentication(config, reader, writer, challenge, validator);
   }
 
   /**

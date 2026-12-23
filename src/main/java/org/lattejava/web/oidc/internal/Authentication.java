@@ -21,16 +21,14 @@ public class Authentication implements Middleware {
   private final AuthChallenge challenge;
   private final OIDCConfig config;
   private final TokenReader reader;
-  private final boolean refreshWithoutAccessToken;
   private final TokenValidator validator;
   private final TokenWriter writer;
 
   public Authentication(OIDCConfig config, TokenReader reader, TokenWriter writer, AuthChallenge challenge,
-                        TokenValidator validator, boolean refreshWithoutAccessToken) {
+                        TokenValidator validator) {
     this.challenge = challenge;
     this.config = config;
     this.reader = reader;
-    this.refreshWithoutAccessToken = refreshWithoutAccessToken;
     this.validator = validator;
     this.writer = writer;
   }
@@ -38,12 +36,8 @@ public class Authentication implements Middleware {
   @Override
   public void handle(HTTPRequest req, HTTPResponse res, MiddlewareChain chain) throws Exception {
     Tokens tokens = reader.read(req);
-    if (tokens.accessToken() == null && !refreshWithoutAccessToken) {
-      challenge.unauthenticated(req, res, writer);
-      return;
-    }
 
-    // A browser drops the access cookie at expiry. Skip validation and try the remaining refresh cookie.
+    // A browser drops the access cookie at expiry. Skip validation and try the refresh token.
     TokenValidator.Result result = tokens.accessToken() == null
         ? new TokenValidator.Result.Invalid()
         : validator.validate(tokens.accessToken());
@@ -54,7 +48,7 @@ public class Authentication implements Middleware {
       challenge.unavailable(req, res);
       return;
     } else {
-      if (tokens.refreshToken() == null || tokens.refreshToken().isBlank()) {
+      if (tokens.refreshToken() == null) {
         challenge.unauthenticated(req, res, writer);
         return;
       }

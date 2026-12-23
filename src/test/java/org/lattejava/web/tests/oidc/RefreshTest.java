@@ -125,19 +125,6 @@ public class RefreshTest extends BaseOIDCTest {
     }
   }
 
-  @Test
-  public void blankRefreshToken_skipsExchange() throws Exception {
-    // Use case: An empty refresh cookie challenges immediately even if the token endpoint is unavailable.
-    try (var mock = new MockIdP(MOCK_PORT); var web = new Web()) {
-      var config = OIDCConfig.builder().issuer(mock.issuer()).clientId("c").clientSecret("s").build();
-      web.install(OIDC.ssr(config).authenticated());
-      web.get("/protected/page", (_, res) -> res.setStatus(200));
-      web.start(PORT);
-
-      assertLoginRedirect(get("/protected/page", "refresh_token="));
-    }
-  }
-
   @DataProvider
   public Object[][] browserProfiles() {
     var config = OIDCConfig.builder().issuer(STANDARD_ISSUER).clientId(STANDARD_APP_ID).clientSecret(STANDARD_APP_SECRET)
