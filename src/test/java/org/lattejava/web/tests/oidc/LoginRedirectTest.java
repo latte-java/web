@@ -48,6 +48,69 @@ public class LoginRedirectTest extends BaseOIDCTest {
     }
   }
 
+  @DataProvider
+  public Object[][] invalidAuthorizationParameters() {
+    return new Object[][]{
+        {"client_id"}, {"code_challenge"}, {"code_challenge_method"}, {"idp_hint"}, {"redirect_uri"},
+        {"response_type"}, {"scope"}, {"state"}, {"tenant"}, {""}, {" "}
+    };
+  }
+
+  @Test
+  public void loginPath_addsAuthorizationParametersPerRequest() throws Exception {
+    // Use case: A login can supply provider metadata and request fresh authentication without affecting later logins.
+    String device = "André + Pixel & state=other #1";
+    var browser = BrowserSettings.builder().authorizationParameters(req -> {
+      if ("recent".equals(req.getURLParameter("verify"))) {
+        return Map.of("metaData.device.name", device, "prompt", "login", "max_age", "0");
+      }
+      return Map.of();
+    }).build();
+
+    try (var web = new Web()) {
+      web.install(OIDC.sessionEndpoints(loginConfig(), browser));
+      web.start(PORT);
+
+      // Application values travel alongside the provider query, hint and state without changing their meaning.
+      var response = get("/login?verify=recent&idp_hint=provider&return_to=/account", null);
+      assertEquals(response.statusCode(), 302);
+      var params = parseQuery(URI.create(response.headers().firstValue("Location").orElseThrow()).getRawQuery());
+      assertEquals(params.get("metaData.device.name"), device);
+      assertEquals(params.get("prompt"), "login");
+      assertEquals(params.get("max_age"), "0");
+      assertEquals(params.get("tenant"), "one");
+      assertEquals(params.get("idp_hint"), "provider");
+      assertTrue(getCookie(response, "oidc_state").getValue().startsWith(params.get("state") + "."));
+      assertEquals(getCookie(response, "oidc_return_to").getValue(), "/account");
+
+      // A normal login neither inherits those values nor forwards arbitrary input.
+      response = get("/login?prompt=none", null);
+      assertEquals(response.statusCode(), 302);
+      params = parseQuery(URI.create(response.headers().firstValue("Location").orElseThrow()).getRawQuery());
+      assertFalse(params.containsKey("metaData.device.name"));
+      assertFalse(params.containsKey("prompt"));
+      assertFalse(params.containsKey("max_age"));
+    }
+  }
+
+  @Test(dataProvider = "invalidAuthorizationParameters")
+  public void loginPath_rejectsInvalidParameter(String name) throws Exception {
+    // Use case: A blank or conflicting parameter fails before the login flow sets cookies or redirects.
+    var browser = BrowserSettings.builder().authorizationParameters(req -> Map.of(name, "override")).build();
+    var endpoints = OIDC.sessionEndpoints(loginConfig(), browser);
+    var req = new HTTPRequest();
+    req.setPath("/login");
+    req.setHost("localhost");
+    var res = new HTTPResponse();
+
+    var e = expectThrows(IllegalArgumentException.class, () -> endpoints.handle(req, res, (request, response) -> fail()));
+    String expected = name.isBlank() ? "Authorization parameter names must not be blank"
+        : "Authorization parameter [" + name + "] is already managed by the login flow or the authorization endpoint";
+    assertEquals(e.getMessage(), expected);
+    assertNull(res.getRedirect());
+    assertTrue(res.getCookies().isEmpty());
+  }
+
   @Test
   public void loginPath_appendsIdpHintToAuthorizeURL_whenProvided() throws Exception {
     // Use case: An IdP hint passed to the login path is forwarded on the authorize URL.
@@ -217,5 +280,11 @@ public class LoginRedirectTest extends BaseOIDCTest {
       assertEquals(returnTo.getSameSite(), Cookie.SameSite.Lax);
       assertNull(returnTo.getMaxAge(), "return-to cookie should be transient");
     }
+  }
+
+  private static OIDCConfig loginConfig() {
+    return OIDCConfig.builder().issuer(STANDARD_ISSUER)
+                     .authorizeEndpoint(URI.create(FA_BASE_URL + "/oauth2/authorize?%74enant=one"))
+                     .clientId(STANDARD_APP_ID).clientSecret(STANDARD_APP_SECRET).build();
   }
 }

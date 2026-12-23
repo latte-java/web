@@ -20,14 +20,27 @@ public class LoginHandler implements Handler {
 
   private final BrowserSettings browser;
   private final OIDCConfig config;
+  private final Set<String> reservedParameters;
 
   public LoginHandler(OIDCConfig config, BrowserSettings browser) {
     this.config = config;
+
+    var names = new HashSet<>(List.of("client_id", "code_challenge", "code_challenge_method", "idp_hint",
+        "redirect_uri", "response_type", "scope", "state"));
+    String query = config.authorizeEndpoint().getRawQuery();
+    if (query != null) {
+      for (String parameter : query.split("&")) {
+        names.add(URLDecoder.decode(parameter.split("=", 2)[0], StandardCharsets.UTF_8));
+      }
+    }
+    this.reservedParameters = Set.copyOf(names);
     this.browser = browser;
   }
 
   @Override
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
+    String extra = authorizationParameters(req);
+
     // The state travels in URLs. The PKCE verifier must not, so it is a separate value kept only in the cookie.
     String state = randomHex(16);
     String codeVerifier = randomHex(32); // 64 hex chars; PKCE requires 43 to 128
@@ -56,6 +69,10 @@ public class LoginHandler implements Handler {
       url.append("&idp_hint=").append(URLEncoder.encode(idpHint, StandardCharsets.UTF_8));
     }
 
+    if (!extra.isEmpty()) {
+      url.append('&').append(extra);
+    }
+
     res.sendRedirect(url.toString());
   }
 
@@ -63,5 +80,18 @@ public class LoginHandler implements Handler {
     byte[] buffer = new byte[bytes];
     RANDOM.nextBytes(buffer);
     return HexFormat.of().formatHex(buffer);
+  }
+
+  private String authorizationParameters(HTTPRequest req) {
+    var parameters = browser.authorizationParameters().apply(req);
+    for (String name : parameters.keySet()) {
+      if (name.isBlank()) {
+        throw new IllegalArgumentException("Authorization parameter names must not be blank");
+      }
+      if (reservedParameters.contains(name)) {
+        throw new IllegalArgumentException("Authorization parameter [" + name + "] is already managed by the login flow or the authorization endpoint");
+      }
+    }
+    return Tools.formEncode(parameters);
   }
 }

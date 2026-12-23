@@ -15,6 +15,7 @@ import org.lattejava.web.oidc.internal.*;
  * the token transport. Token transport is entirely the concern of the {@link TokenReader} and {@link TokenWriter},
  * which default to cookies. All fields have sensible defaults; override via {@link #builder()}.
  *
+ * @param authorizationParameters Additional authorization parameters computed for each login.
  * @param tokenReader        Reads the tokens from a request.
  * @param tokenWriter        Writes the tokens to a response.
  * @param stateCookieName    The name of the cookie that holds the state and PKCE code verifier during login.
@@ -31,6 +32,7 @@ import org.lattejava.web.oidc.internal.*;
  * @author Brian Pontarelli
  */
 public record BrowserSettings(
+    Function<HTTPRequest, Map<String, String>> authorizationParameters,
     TokenReader tokenReader,
     TokenWriter tokenWriter,
     String stateCookieName,
@@ -69,6 +71,7 @@ public record BrowserSettings(
    */
   public static class Builder {
     private String accessTokenCookieName = CookieTokenWriter.ACCESS_TOKEN_COOKIE;
+    private Function<HTTPRequest, Map<String, String>> authorizationParameters = req -> Map.of();
     private String callbackPath = "/oidc/return";
     private String errorPage = "/";
     private Handler forbiddenHandler = Defaults::forbidden;
@@ -112,7 +115,7 @@ public record BrowserSettings(
           ? tokenWriter
           : new CookieTokenWriter(accessTokenCookieName, refreshTokenCookieName, idTokenCookieName,
               CookieTokenWriter.REFRESH_TOKEN_MAX_AGE);
-      return new BrowserSettings(reader, writer, stateCookieName, returnToCookieName, loginPath, callbackPath,
+      return new BrowserSettings(authorizationParameters, reader, writer, stateCookieName, returnToCookieName, loginPath, callbackPath,
           logoutPath, logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler);
     }
 
@@ -125,6 +128,20 @@ public record BrowserSettings(
      */
     public Builder accessTokenCookieName(String value) {
       this.accessTokenCookieName = Objects.requireNonNull(value, "accessTokenCookieName must not be null");
+      return this;
+    }
+
+    /**
+     * Supplies extra parameters for each authorization redirect. Return unencoded names and values, or an empty map
+     * to add nothing. Names must be nonblank and cannot duplicate parameters managed by the login flow (including
+     * {@code idp_hint}) or already present on the authorization endpoint. Conflicts throw {@link IllegalArgumentException}
+     * before the login cookies are written.
+     *
+     * @param value The function called for each login request.
+     * @return This builder.
+     */
+    public Builder authorizationParameters(Function<HTTPRequest, Map<String, String>> value) {
+      this.authorizationParameters = Objects.requireNonNull(value, "authorizationParameters must not be null");
       return this;
     }
 

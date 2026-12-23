@@ -62,6 +62,15 @@ public class SettingsTest {
   }
 
   @Test
+  public void browserSettings_authorizationParameters() {
+    // Use case: Default settings supply no extra parameters and a null callback fails at configuration time.
+    var builder = BrowserSettings.builder();
+    assertEquals(builder.build().authorizationParameters().apply(new HTTPRequest()), Map.of());
+    var e = expectThrows(NullPointerException.class, () -> builder.authorizationParameters(null));
+    assertEquals(e.getMessage(), "authorizationParameters must not be null");
+  }
+
+  @Test
   public void browserSettings_customSupersedesDefaults() {
     // Use case: Browser settings built with a custom token reader and writer use them in place of the defaults,
     // whatever transport they use.

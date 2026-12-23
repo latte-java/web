@@ -80,6 +80,24 @@ void main() {
 - JTE templates through `JTETemplates`, a `Cookies` helper, localized text through `Messages`, and `RequestContext` for dependency injection.
 - Test helpers in `org.lattejava.web.test`: `WebTest` drives requests against your application, `OIDCTestFixture` logs a user in, and JSON responses can be compared to golden files.
 
+## Adding parameters to the OIDC login redirect
+
+Use `BrowserSettings.builder().authorizationParameters(...)` to choose provider parameters for each login.
+For example, an application can add device metadata when it recognizes the browser.
+
+```java
+var browser = BrowserSettings.builder().authorizationParameters(req -> {
+  String name = deviceName(req.getHeader("User-Agent"));
+  return name.isBlank() ? Map.of() : Map.of("metaData.device.name", name, "metaData.device.type", "BROWSER");
+}).build();
+web.install(OIDC.sessionEndpoints(config, browser));
+```
+
+Here `deviceName` is an application helper. The provider defines the metadata names. Supply plain strings and
+Latte encodes them for the URL. Choose the parameters explicitly and keep secrets out of the redirect.
+The callback cannot replace parameters on the provider URL or those managed by Latte, including `idp_hint`,
+`state`, `redirect_uri` and the PKCE challenge.
+
 ## Building with Latte
 
 This project uses the Latte CLI. The [Latte Project website](https://lattejava.org) has detailed instructions on installing and using Latte. To install Java 25 and the CLI:

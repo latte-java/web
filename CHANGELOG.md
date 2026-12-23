@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `BrowserSettings.Builder.authorizationParameters` supplies additional OAuth authorization parameters for each login, such as a device name or a request for fresh authentication.
+
+### Changed
+
+- **Breaking:** `BrowserSettings` has a new first record component. Direct constructor callers must recompile and pass a function such as `req -> Map.of()`. Builder callers need no changes.
+
 ## [0.14.2] - 2026-12-21
 
 ### Fixed
