@@ -5,17 +5,19 @@
 package org.lattejava.web.oidc;
 
 /**
- * Revokes the refresh token supplied by the browser at logout.
+ * Revokes the session's refresh token at the provider when the browser logs out.
  *
  * @author Daniel DeGroff
  */
 @FunctionalInterface
 public interface RefreshTokenRevoker {
   /**
-   * Revokes a refresh token. Set timeouts on network calls since logout waits for this method to return.
+   * Revokes the refresh token for the tokens read from the logout request. The tokens are unverified and any of them
+   * can be {@code null}, so verify a token before trusting its claims. Set timeouts on network calls since logout
+   * waits for this method to return.
    *
-   * @param refreshToken The nonblank, unverified refresh token read from the logout request.
+   * @param tokens The unverified tokens read from the logout request.
    * @throws Exception If revocation fails. Logout still proceeds.
    */
-  void revoke(String refreshToken) throws Exception;
+  void revoke(Tokens tokens) throws Exception;
 }

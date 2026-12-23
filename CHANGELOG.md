@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Browser logout can now revoke refresh tokens through `BrowserSettings.Builder.refreshTokenRevoker`. Supply a callback that calls the provider's revocation API. Revocation is off by default.
+- Browser logout can now revoke refresh tokens through `BrowserSettings.Builder.refreshTokenRevoker`. Supply a callback that receives the tokens read from the logout request and calls the provider's revocation API. Revocation is off by default.
 
 ### Changed
 

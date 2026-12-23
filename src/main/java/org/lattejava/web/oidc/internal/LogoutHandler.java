@@ -29,7 +29,7 @@ public class LogoutHandler implements Handler {
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
     URI logoutEndpoint = config.logoutEndpoint();
     Tokens tokens = browser.tokenReader().read(req);
-    revoke(tokens.refreshToken());
+    revoke(tokens);
 
     if (logoutEndpoint == null) {
       browser.tokenWriter().clear(req, res);
@@ -60,14 +60,14 @@ public class LogoutHandler implements Handler {
     }
   }
 
-  private void revoke(String refreshToken) {
+  private void revoke(Tokens tokens) {
     var revoker = browser.refreshTokenRevoker();
-    if (revoker == null || refreshToken == null || refreshToken.isBlank()) {
+    if (revoker == null) {
       return;
     }
 
     try {
-      revoker.revoke(refreshToken);
+      revoker.revoke(tokens);
     } catch (Exception e) {
       // Provider exceptions can contain tokens or client credentials.
       LOG.log(System.Logger.Level.WARNING, "Refresh token revocation failed during logout");

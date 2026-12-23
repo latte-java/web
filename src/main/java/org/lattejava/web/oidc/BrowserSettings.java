@@ -247,8 +247,8 @@ public record BrowserSettings(
     }
 
     /**
-     * Attempts revocation once at the start of logout when the reader supplies a nonblank refresh token. Exceptions
-     * do not prevent logout. Revocation is disabled by default.
+     * Calls the revoker once at the start of logout with the tokens read from the request. Exceptions do not prevent
+     * logout. Revocation is disabled by default.
      *
      * @param value The revoker, or {@code null} to disable revocation.
      * @return This builder.

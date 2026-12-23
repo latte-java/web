@@ -86,12 +86,14 @@ Browser logout can revoke the refresh token at the provider. Revocation is off b
 calls the provider's revocation API:
 
 ```java
-var browser = BrowserSettings.builder().refreshTokenRevoker(provider::revoke).build();
+var browser = BrowserSettings.builder()
+                             .refreshTokenRevoker(tokens -> provider.revoke(tokens.refreshToken()))
+                             .build();
 web.install(OIDC.sessionEndpoints(config, browser));
 ```
 
-The callback receives the unverified refresh token from the request. Set timeouts on network calls because logout
-waits for the callback. If revocation fails, logout continues and the refresh token may remain valid.
+The callback receives the unverified tokens read from the request, and any of them can be `null`. Verify a token
+before trusting its claims. Set timeouts on network calls because logout waits for the callback. If revocation fails, logout continues and the refresh token may remain valid.
 
 ## Building with Latte
 

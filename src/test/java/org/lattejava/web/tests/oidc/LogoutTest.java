@@ -19,7 +19,6 @@ public class LogoutTest extends BaseOIDCTest {
   public Object[][] logoutCases() {
     return new Object[][]{
         {false, null, false},
-        {false, " ", false},
         {false, "refresh", false},
         {false, "refresh", true},
         {true, "refresh", false},
@@ -31,8 +30,8 @@ public class LogoutTest extends BaseOIDCTest {
   public void logoutPath_interruptedRevocation() throws Exception {
     // Use case: An interrupted revocation preserves interruption and logs a warning without provider secrets.
     var browser = BrowserSettings.builder().tokenReader(req -> new Tokens(null, "sensitive", null, null))
-                                 .refreshTokenRevoker(token -> {
-                                   throw new InterruptedException("Provider rejected " + token);
+                                 .refreshTokenRevoker(tokens -> {
+                                   throw new InterruptedException("Provider rejected " + tokens.refreshToken());
                                  }).build();
     var endpoints = OIDC.sessionEndpoints(configBuilder().build(), browser);
     var req = new HTTPRequest();
@@ -250,11 +249,12 @@ public class LogoutTest extends BaseOIDCTest {
 
   @Test(dataProvider = "logoutCases")
   public void logoutRevocation(boolean redirect, String refresh, boolean fail) throws Exception {
-    // Use case: Logout attempts revocation once when a refresh token exists and completes even if the provider fails.
+    // Use case: Logout hands the request's tokens to the revoker once, with or without a refresh token, and completes
+    // even if the provider fails.
     var config = configBuilder().logoutEndpoint(redirect ? URI.create(FA_BASE_URL + "/logout") : null).build();
     var tokens = new Tokens(redirect ? "access" : null, refresh, "hint", null);
     var reads = new AtomicInteger();
-    var attempts = new CopyOnWriteArrayList<String>();
+    var attempts = new CopyOnWriteArrayList<Tokens>();
     var browser = BrowserSettings.builder().tokenReader(req -> {
       reads.incrementAndGet();
       return tokens;
@@ -282,7 +282,7 @@ public class LogoutTest extends BaseOIDCTest {
       assertEquals(response.headers().firstValue("Location").orElseThrow(), "/");
       assertEquals(getCookie(response, "refresh_token").getMaxAge(), Long.valueOf(0L));
       assertEquals(reads.get(), 1);
-      assertEquals(attempts, refresh == null || refresh.isBlank() ? List.of() : List.of(refresh));
+      assertEquals(attempts, List.of(tokens));
     }
   }
 
