@@ -60,43 +60,6 @@ public class LogoutTest extends BaseOIDCTest {
   }
 
   @Test
-  public void logoutPath_readerFails() throws Exception {
-    // Use case: A broken token store cannot prevent local cookie clearing when revocation is enabled.
-    var browser = BrowserSettings.builder().tokenReader(req -> {
-      throw new IllegalStateException("Token store unavailable");
-    }).refreshTokenRevoker(token -> fail("Unexpected revocation")).build();
-
-    try (var web = new Web()) {
-      web.install(OIDC.sessionEndpoints(configBuilder().build(), browser));
-      web.start(PORT);
-      var response = get("/logout", null);
-      assertEquals(response.statusCode(), 302);
-      assertEquals(response.headers().firstValue("Location").orElseThrow(), "/");
-      assertEquals(getCookie(response, "refresh_token").getMaxAge(), Long.valueOf(0L));
-    }
-  }
-
-  @Test(dataProvider = "unsupportedMethods")
-  public void logoutPath_unsupportedMethod(String method) throws Exception {
-    // Use case: Unsupported methods leave the session untouched and advertise the supported logout methods.
-    var reads = new AtomicInteger();
-    var browser = BrowserSettings.builder().tokenReader(req -> {
-      reads.incrementAndGet();
-      return new Tokens(null, "refresh", null, null);
-    }).refreshTokenRevoker(token -> fail("Unexpected revocation")).build();
-
-    try (var web = new Web()) {
-      web.install(OIDC.sessionEndpoints(configBuilder().build(), browser));
-      web.start(PORT);
-      var response = send(method, "/logout");
-      assertEquals(response.statusCode(), 405);
-      assertEquals(response.headers().firstValue("Allow").orElseThrow(), "GET, POST");
-      assertTrue(response.headers().allValues("Set-Cookie").isEmpty());
-      assertEquals(reads.get(), 0);
-    }
-  }
-
-  @Test
   public void logoutPath_withLogoutEndpoint_butNoIdTokenCookie_omitsIdTokenHint() throws Exception {
     // Use case: Logging out without an ID token cookie redirects to the IdP's logout endpoint without an ID token hint.
     try (var web = new Web()) {
@@ -321,11 +284,6 @@ public class LogoutTest extends BaseOIDCTest {
       assertEquals(reads.get(), 1);
       assertEquals(attempts, refresh == null || refresh.isBlank() ? List.of() : List.of(refresh));
     }
-  }
-
-  @DataProvider
-  public Object[][] unsupportedMethods() {
-    return new Object[][]{{"HEAD"}, {"OPTIONS"}, {"PUT"}, {"DELETE"}, {"PATCH"}};
   }
 
   private static OIDCConfig.Builder configBuilder() {

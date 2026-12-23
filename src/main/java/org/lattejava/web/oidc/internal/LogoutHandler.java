@@ -9,7 +9,7 @@ import module org.lattejava.http;
 import module org.lattejava.web;
 
 /**
- * Attempts refresh token revocation on GET or POST when configured. With an IdP logout endpoint, redirects to it
+ * Attempts refresh token revocation when configured. With an IdP logout endpoint, redirects to it
  * using a meta refresh for POST so a strict CSP does not block the redirect. Otherwise, clears the tokens and
  * session cookies and redirects to the post-logout page.
  *
@@ -27,17 +27,9 @@ public class LogoutHandler implements Handler {
 
   @Override
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
-    if (!req.getMethod().is(HTTPMethod.GET) && !req.getMethod().is(HTTPMethod.POST)) {
-      res.setStatus(405);
-      res.setHeader("Allow", "GET, POST");
-      return;
-    }
-
     URI logoutEndpoint = config.logoutEndpoint();
-    Tokens tokens = readTokens(req);
-    if (tokens != null) {
-      revoke(tokens.refreshToken());
-    }
+    Tokens tokens = browser.tokenReader().read(req);
+    revoke(tokens.refreshToken());
 
     if (logoutEndpoint == null) {
       browser.tokenWriter().clear(req, res);
@@ -55,7 +47,7 @@ public class LogoutHandler implements Handler {
        .append(URLEncoder.encode(returnURI.toString(), StandardCharsets.UTF_8))
        .append("&client_id=")
        .append(URLEncoder.encode(config.clientId(), StandardCharsets.UTF_8));
-    if (tokens != null && tokens.idToken() != null) {
+    if (tokens.idToken() != null) {
       url.append("&id_token_hint=")
          .append(URLEncoder.encode(tokens.idToken(), StandardCharsets.UTF_8));
     }
@@ -65,19 +57,6 @@ public class LogoutHandler implements Handler {
       Tools.writeMetaRefresh(res, url.toString());
     } else {
       res.sendRedirect(url.toString());
-    }
-  }
-
-  private Tokens readTokens(HTTPRequest req) {
-    if (config.logoutEndpoint() == null && browser.refreshTokenRevoker() == null) {
-      return null;
-    }
-
-    try {
-      return browser.tokenReader().read(req);
-    } catch (RuntimeException e) {
-      LOG.log(System.Logger.Level.WARNING, "Unable to read tokens during logout");
-      return null;
     }
   }
 

@@ -82,22 +82,16 @@ void main() {
 
 ## Revoking refresh tokens on browser logout
 
-Browser logout can revoke a refresh token even when the provider has no logout URL. Revocation is off by default.
-For [OAuth token revocation](https://www.rfc-editor.org/rfc/rfc7009), supply the trusted provider endpoint and
-the client configuration used for login. Use HTTPS. Loopback HTTP is allowed for local development.
+Browser logout can revoke the refresh token at the provider. Revocation is off by default. Supply a callback that
+calls the provider's revocation API:
 
 ```java
-var revoker = RefreshTokenRevoker.oauth(config, URI.create("https://idp.example.com/oauth2/revoke"));
-var browser = BrowserSettings.builder().refreshTokenRevoker(revoker).build();
+var browser = BrowserSettings.builder().refreshTokenRevoker(provider::revoke).build();
 web.install(OIDC.sessionEndpoints(config, browser));
 ```
 
-For a provider-specific API, use `refreshTokenRevoker(provider::revoke)`. The callback receives the unverified
-refresh token from the request. Set timeouts on network calls because logout waits for the callback.
-
-GET and POST to the logout path attempt revocation once when the refresh token is present and nonblank.
-Other methods receive 405. The logout return path skips revocation. If reading or revoking the token fails,
-logout continues and the refresh token may remain valid.
+The callback receives the unverified refresh token from the request. Set timeouts on network calls because logout
+waits for the callback. If revocation fails, logout continues and the refresh token may remain valid.
 
 ## Building with Latte
 
