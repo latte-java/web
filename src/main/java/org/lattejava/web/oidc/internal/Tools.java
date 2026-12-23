@@ -279,6 +279,19 @@ public class Tools {
   }
 
   /**
+   * Load this client only when RFC 7009 revocation is enabled. The regular OIDC client follows redirects.
+   */
+  public static final class RevocationClient {
+    public static final HttpClient HTTP = HttpClient.newBuilder()
+                                                    .followRedirects(HttpClient.Redirect.NEVER)
+                                                    .connectTimeout(Duration.ofSeconds(5))
+                                                    .build();
+
+    private RevocationClient() {
+    }
+  }
+
+  /**
    * Token-endpoint response (status + body).
    */
   public record TokenEndpointResponse(int statusCode, String body) {

@@ -118,6 +118,7 @@ public class SettingsTest {
   public void browserSettings_defaultsToCookieTransport() {
     // Use case: Default browser settings read and write tokens through cookies and don't set token response headers.
     BrowserSettings settings = BrowserSettings.builder().build();
+    assertNull(settings.refreshTokenRevoker());
 
     // The default reader takes all three tokens from their cookies.
     var req = new HTTPRequest();

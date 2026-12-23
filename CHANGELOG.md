@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Browser logout can now revoke refresh tokens through an opt-in RFC 7009 client or a custom `RefreshTokenRevoker`.
+
 ## [0.14.2] - 2026-12-21
 
 ### Fixed

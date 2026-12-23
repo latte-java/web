@@ -28,6 +28,7 @@ import org.lattejava.web.oidc.internal.*;
  * @param errorPage          The page shown when a login fails.
  * @param forbiddenHandler   Handles a request that is denied because the user lacks a required role.
  * @param unavailableHandler Handles a request that cannot be authenticated because the IdP is unreachable.
+ * @param refreshTokenRevoker Revokes a refresh token at logout, or {@code null} to skip revocation.
  * @author Brian Pontarelli
  */
 public record BrowserSettings(
@@ -43,8 +44,20 @@ public record BrowserSettings(
     String postLogoutPage,
     String errorPage,
     Handler forbiddenHandler,
-    Handler unavailableHandler
+    Handler unavailableHandler,
+    RefreshTokenRevoker refreshTokenRevoker
 ) {
+  /**
+   * Creates browser settings without refresh token revocation.
+   */
+  public BrowserSettings(TokenReader tokenReader, TokenWriter tokenWriter, String stateCookieName, String returnToCookieName,
+                         String loginPath, String callbackPath, String logoutPath, String logoutReturnPath,
+                         String postLoginPage, String postLogoutPage, String errorPage, Handler forbiddenHandler,
+                         Handler unavailableHandler) {
+    this(tokenReader, tokenWriter, stateCookieName, returnToCookieName, loginPath, callbackPath, logoutPath,
+        logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler, null);
+  }
+
   /**
    * Creates a builder.
    *
@@ -79,6 +92,7 @@ public record BrowserSettings(
     private String postLoginPage = "/";
     private String postLogoutPage = "/";
     private String refreshTokenCookieName = CookieTokenWriter.REFRESH_TOKEN_COOKIE;
+    private RefreshTokenRevoker refreshTokenRevoker;
     private String returnToCookieName = "oidc_return_to";
     private String stateCookieName = "oidc_state";
     private TokenReader tokenReader;
@@ -113,7 +127,8 @@ public record BrowserSettings(
           : new CookieTokenWriter(accessTokenCookieName, refreshTokenCookieName, idTokenCookieName,
               CookieTokenWriter.REFRESH_TOKEN_MAX_AGE);
       return new BrowserSettings(reader, writer, stateCookieName, returnToCookieName, loginPath, callbackPath,
-          logoutPath, logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler);
+          logoutPath, logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler,
+          refreshTokenRevoker);
     }
 
     /**
@@ -239,6 +254,18 @@ public record BrowserSettings(
      */
     public Builder refreshTokenCookieName(String value) {
       this.refreshTokenCookieName = Objects.requireNonNull(value, "refreshTokenCookieName must not be null");
+      return this;
+    }
+
+    /**
+     * Attempts revocation once at the start of logout when the reader supplies a nonblank refresh token. Exceptions
+     * do not prevent logout. Revocation is disabled by default.
+     *
+     * @param value The revoker, or {@code null} to disable revocation.
+     * @return This builder.
+     */
+    public Builder refreshTokenRevoker(RefreshTokenRevoker value) {
+      this.refreshTokenRevoker = value;
       return this;
     }
 

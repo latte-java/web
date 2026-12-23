@@ -16,6 +16,8 @@ import module org.lattejava.web;
  * @author Brian Pontarelli
  */
 public class LogoutHandler implements Handler {
+  private static final System.Logger LOG = System.getLogger(LogoutHandler.class.getName());
+
   private final BrowserSettings browser;
   private final OIDCConfig config;
 
@@ -27,6 +29,23 @@ public class LogoutHandler implements Handler {
   @Override
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
     URI logoutEndpoint = config.logoutEndpoint();
+    String idToken = null;
+    if (logoutEndpoint != null || browser.refreshTokenRevoker() != null) {
+      Tokens tokens = browser.tokenReader().read(req);
+      idToken = tokens.idToken();
+      if (browser.refreshTokenRevoker() != null && tokens.refreshToken() != null && !tokens.refreshToken().isBlank()) {
+        try {
+          browser.refreshTokenRevoker().revoke(tokens);
+        } catch (Exception e) {
+          // Provider exceptions can contain tokens or client credentials.
+          LOG.log(System.Logger.Level.WARNING, "Refresh token revocation failed during logout");
+          if (e instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+          }
+        }
+      }
+    }
+
     if (logoutEndpoint == null) {
       browser.tokenWriter().clear(req, res);
       Tools.clearCookie(req, res, browser.stateCookieName());
@@ -35,7 +54,6 @@ public class LogoutHandler implements Handler {
       return;
     }
 
-    String idToken = browser.tokenReader().read(req).idToken();
     URI returnURI = URI.create(req.getBaseURL() + browser.logoutReturnPath());
 
     StringBuilder url = new StringBuilder(logoutEndpoint.toString());

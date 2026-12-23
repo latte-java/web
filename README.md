@@ -80,6 +80,25 @@ void main() {
 - JTE templates through `JTETemplates`, a `Cookies` helper, localized text through `Messages`, and `RequestContext` for dependency injection.
 - Test helpers in `org.lattejava.web.test`: `WebTest` drives requests against your application, `OIDCTestFixture` logs a user in, and JSON responses can be compared to golden files.
 
+## Revoking refresh tokens on browser logout
+
+Revocation is disabled by default. For a provider supporting [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009), supply
+its trusted HTTPS revocation endpoint and the same client configuration used for login.
+
+```java
+var revoker = RefreshTokenRevoker.rfc7009(config, URI.create("https://idp.example.com/oauth2/revoke"));
+var browser = BrowserSettings.builder().refreshTokenRevoker(revoker).build();
+web.install(OIDC.sessionEndpoints(config, browser));
+```
+
+For a provider-specific API, pass a lambda such as `tokens -> provider.revoke(tokens.refreshToken())`. The callback
+receives the current request's unverified `Tokens`. Access and ID tokens can be missing or expired. Verify any claims
+you rely on before using them to identify a session.
+
+The logout path calls the revoker once per request with a nonblank refresh token, before clearing local cookies or
+redirecting to the provider. The logout return path skips revocation. Set timeouts on custom calls since logout waits
+for the callback. If it throws, logout continues and the refresh token may remain valid.
+
 ## Building with Latte
 
 This project uses the Latte CLI. The [Latte Project website](https://lattejava.org) has detailed instructions on installing and using Latte. To install Java 25 and the CLI:

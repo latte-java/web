@@ -14,6 +14,60 @@ import static org.lattejava.web.tests.oidc.FusionAuthFixture.*;
 import static org.testng.Assert.*;
 
 public class LogoutTest extends BaseOIDCTest {
+  @DataProvider
+  public Object[][] logoutCases() {
+    return new Object[][]{
+        {false, null, false},
+        {false, " ", false},
+        {false, "refresh", false},
+        {false, "refresh", true},
+        {true, "refresh", false},
+        {true, "refresh", true}
+    };
+  }
+
+  @Test(dataProvider = "logoutCases")
+  public void logoutRevocation(boolean redirect, String refresh, boolean fail) throws Exception {
+    // Use case: Logout attempts revocation once when a refresh token exists and completes even if the provider fails.
+    URI endpoint = URI.create(FA_BASE_URL + "/oauth2/token");
+    var config = OIDCConfig.builder().authorizeEndpoint(endpoint).tokenEndpoint(endpoint).userinfoEndpoint(endpoint)
+                           .jwksEndpoint(URI.create(FA_BASE_URL + "/.well-known/jwks.json"))
+                           .logoutEndpoint(redirect ? URI.create(FA_BASE_URL + "/logout") : null)
+                           .clientId(STANDARD_APP_ID).clientSecret(STANDARD_APP_SECRET).build();
+    var tokens = new Tokens(redirect ? "access" : null, refresh, "hint", null);
+    var reads = new AtomicInteger();
+    var attempts = new CopyOnWriteArrayList<Tokens>();
+    var browser = BrowserSettings.builder().tokenReader(req -> {
+      reads.incrementAndGet();
+      return tokens;
+    }).refreshTokenRevoker(current -> {
+      attempts.add(current);
+      if (fail) {
+        throw new IOException("Provider unavailable");
+      }
+    }).build();
+
+    try (var web = new Web()) {
+      web.install(OIDC.sessionEndpoints(config, browser));
+      web.start(PORT);
+
+      // Follow the provider round trip and verify the original ID token is still available for the hint.
+      var response = get("/logout", null);
+      assertEquals(response.statusCode(), 302);
+      if (redirect) {
+        URI location = URI.create(response.headers().firstValue("Location").orElseThrow());
+        assertEquals(parseQuery(location.getRawQuery()).get("id_token_hint"), "hint");
+        response = get("/oidc/logout-return", null);
+      }
+
+      // Neither the logout return nor construction of the hint should read the transport a second time.
+      assertEquals(response.headers().firstValue("Location").orElseThrow(), "/");
+      assertEquals(getCookie(response, "refresh_token").getMaxAge(), Long.valueOf(0L));
+      assertEquals(reads.get(), 1);
+      assertEquals(attempts, refresh == null || refresh.isBlank() ? List.of() : List.of(tokens));
+    }
+  }
+
   @Test
   public void logoutPath_withLogoutEndpoint_butNoIdTokenCookie_omitsIdTokenHint() throws Exception {
     // Use case: Logging out without an ID token cookie redirects to the IdP's logout endpoint without an ID token hint.
@@ -57,21 +111,24 @@ public class LogoutTest extends BaseOIDCTest {
 
   @Test
   public void logoutPath_withLogoutEndpoint_post_writesMetaRefreshToIdP() throws Exception {
-    // Use case: Logging out with a form POST answers with a meta-refresh page to the IdP's logout endpoint instead of a
-    // redirect, so a strict CSP form-action does not block it.
+    // Use case: A logout form POST revokes the refresh cookie and still returns the CSP-safe meta refresh.
+    var config = OIDCConfig.builder().issuer(STANDARD_ISSUER).clientId(STANDARD_APP_ID).clientSecret(STANDARD_APP_SECRET).build();
+    var revoked = new CopyOnWriteArrayList<Tokens>();
+    var browser = BrowserSettings.builder().refreshTokenRevoker(revoked::add).build();
     try (var web = new Web()) {
-      web.install(sessionEndpoints);
+      web.install(OIDC.sessionEndpoints(config, browser));
       web.start(PORT);
 
       try (HttpClient client = HttpClient.newBuilder()
                                          .followRedirects(HttpClient.Redirect.NEVER)
                                          .build()) {
         HttpRequest req = HttpRequest.newBuilder(URI.create(BASE_URL + "/logout"))
-                                     .header("Cookie", "id_token=opaque-id-token")
+                                     .header("Cookie", "id_token=opaque-id-token; refresh_token=refresh")
                                      .POST(HttpRequest.BodyPublishers.noBody())
                                      .build();
         HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
         assertEquals(res.statusCode(), 200);
+        assertEquals(revoked, List.of(new Tokens(null, "refresh", "opaque-id-token", null)));
         assertEquals(res.headers().firstValue("Content-Type").orElse(null), "text/html; charset=utf-8");
 
         Matcher m = Pattern.compile("<meta http-equiv=\"refresh\" content=\"0; url=([^\"]+)\">").matcher(res.body());
