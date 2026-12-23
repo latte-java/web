@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A request with a refresh token and no access token is now refreshed. A browser drops the access cookie when the access token expires, so SSR and SPA users were sent to login or given a 401, with their remaining cookies cleared, instead of being refreshed. API requests that send only a refresh token are refreshed too.
+- Known limitation: requests that arrive together after the access token expires all use the same refresh token. With one-time-use refresh tokens, the requests the provider rejects clear the session.
+
 ## [0.14.2] - 2026-12-21
 
 ### Fixed

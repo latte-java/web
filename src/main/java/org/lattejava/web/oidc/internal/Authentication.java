@@ -36,12 +36,11 @@ public class Authentication implements Middleware {
   @Override
   public void handle(HTTPRequest req, HTTPResponse res, MiddlewareChain chain) throws Exception {
     Tokens tokens = reader.read(req);
-    if (tokens.accessToken() == null) {
-      challenge.unauthenticated(req, res, writer);
-      return;
-    }
 
-    TokenValidator.Result result = validator.validate(tokens.accessToken());
+    // A browser drops the access cookie at expiry. Skip validation and try the refresh token.
+    TokenValidator.Result result = tokens.accessToken() == null
+        ? new TokenValidator.Result.Invalid()
+        : validator.validate(tokens.accessToken());
     JWT bound;
     if (result instanceof TokenValidator.Result.Valid(JWT jwt)) {
       bound = jwt;

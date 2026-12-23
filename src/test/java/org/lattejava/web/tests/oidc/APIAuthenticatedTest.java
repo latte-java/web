@@ -173,6 +173,22 @@ public class APIAuthenticatedTest extends BaseOIDCTest {
   }
 
   @Test
+  public void missingAccessToken_validRefresh_refreshesAndWritesHeader() throws Exception {
+    // Use case: A refresh token sent without an access token is refreshed, the handler runs, and the new access token
+    // is returned in a response header.
+    var tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
+    try (var web = new Web()) {
+      web.install(api.authenticated());
+      web.get("/me", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      var response = send("/me", Map.of("X-Refresh-Token", tokens.refreshToken()));
+      assertEquals(response.statusCode(), 200);
+      assertFalse(response.headers().firstValue("X-Access-Token").orElseThrow().isBlank());
+    }
+  }
+
+  @Test
   public void missingAccessToken_wrongMethod_returns401() throws Exception {
     // Use case: A request with no access token and a method the protected route doesn't accept gets the
     // authentication challenge, not a 405 that reveals the route's methods.
