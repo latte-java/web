@@ -126,6 +126,53 @@ public class RefreshTest extends BaseOIDCTest {
   }
 
   @Test
+  public void blankRefreshToken_skipsExchange() throws Exception {
+    // Use case: An empty refresh cookie challenges immediately even if the token endpoint is unavailable.
+    try (var mock = new MockIdP(MOCK_PORT); var web = new Web()) {
+      var config = OIDCConfig.builder().issuer(mock.issuer()).clientId("c").clientSecret("s").build();
+      web.install(OIDC.ssr(config).authenticated());
+      web.get("/protected/page", (_, res) -> res.setStatus(200));
+      web.start(PORT);
+
+      assertLoginRedirect(get("/protected/page", "refresh_token="));
+    }
+  }
+
+  @DataProvider
+  public Object[][] browserProfiles() {
+    var config = OIDCConfig.builder().issuer(STANDARD_ISSUER).clientId(STANDARD_APP_ID).clientSecret(STANDARD_APP_SECRET)
+                           .introspectionEndpoint(URI.create(FA_BASE_URL + "/oauth2/introspect"))
+                           .validateAccessToken(false).build();
+    return new Object[][]{{ssr}, {spa}, {OIDC.ssr(config, JWT::subject)}};
+  }
+
+  @Test(dataProvider = "browserProfiles")
+  public void missingAccessCookie_refreshesBrowserSession(OIDC<String> profile) throws Exception {
+    // Use case: Once the browser drops an expired access cookie, the refresh cookie restores the user on this request.
+    Tokens tokens = FIXTURE.login(USER_EMAIL, DEFAULT_PASSWORD);
+    assertNotNull(tokens.refreshToken());
+
+    // Send only the longer-lived cookie to a protected route.
+    try (var web = new Web()) {
+      web.install(profile.authenticated());
+      web.get("/me", (_, res) -> res.getWriter().write(profile.user()));
+      web.start(PORT);
+
+      var res = get("/me", "refresh_token=" + tokens.refreshToken());
+      assertEquals(res.statusCode(), 200);
+      assertEquals(res.body(), STANDARD_USER_ID);
+      Cookie access = getCookie(res, "access_token");
+      assertFalse(access.getValue().isBlank());
+      assertTrue(access.getMaxAge() > 0);
+    }
+  }
+
+  @DataProvider
+  public Object[][] refreshCookies() {
+    return new Object[][]{{"access_token=tampered; refresh_token=any"}, {"refresh_token=any"}};
+  }
+
+  @Test
   public void rotationEnabled_refreshIssuesNewRefreshTokenCookie_withRefreshTokenMaxAge() throws Exception {
     // Use case: With refresh token rotation, a refresh sets a new HttpOnly refresh token cookie with the refresh token
     // lifetime.
@@ -174,8 +221,8 @@ public class RefreshTest extends BaseOIDCTest {
     }
   }
 
-  @Test
-  public void tokenEndpointReturns5xx_returnsUnavailable_keepsAuthCookies() throws Exception {
+  @Test(dataProvider = "refreshCookies")
+  public void tokenEndpointReturns5xx_returnsUnavailable_keepsAuthCookies(String cookies) throws Exception {
     // Use case: A token endpoint server error during refresh returns the unavailable response and leaves the token
     // cookies alone, so the user is still signed in once the IdP recovers.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
@@ -195,7 +242,7 @@ public class RefreshTest extends BaseOIDCTest {
         });
         web.start(PORT);
 
-        HttpResponse<String> res = get("/protected/page", "access_token=tampered; refresh_token=any");
+        HttpResponse<String> res = get("/protected/page", cookies);
         assertEquals(res.statusCode(), 503);
         assertEquals(res.headers().allValues("Set-Cookie"), List.of());
       }
@@ -229,8 +276,8 @@ public class RefreshTest extends BaseOIDCTest {
     }
   }
 
-  @Test
-  public void tokenEndpointReturns4xx_clearsAuthCookies_redirectsToLogin() throws Exception {
+  @Test(dataProvider = "refreshCookies")
+  public void tokenEndpointReturns4xx_clearsAuthCookies_redirectsToLogin(String cookies) throws Exception {
     // Use case: A token endpoint that rejects the refresh token redirects to the login page with the token cookies
     // cleared.
     try (MockIdP mock = new MockIdP(MOCK_PORT)) {
@@ -252,7 +299,7 @@ public class RefreshTest extends BaseOIDCTest {
         });
         web.start(PORT);
 
-        HttpResponse<String> res = get("/protected/page", "access_token=tampered; refresh_token=any");
+        HttpResponse<String> res = get("/protected/page", cookies);
         assertLoginRedirect(res);
 
         for (String name : List.of("access_token", "id_token", "refresh_token")) {

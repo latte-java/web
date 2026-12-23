@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- SSR and SPA requests now use the refresh cookie when the browser has dropped the expired access cookie. Previously the request redirected to login or returned 401 and cleared the remaining cookies. API and custom profiles still require an access token.
+
 ## [0.14.2] - 2026-12-21
 
 ### Fixed
