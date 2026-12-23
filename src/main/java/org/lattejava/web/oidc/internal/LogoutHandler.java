@@ -9,13 +9,14 @@ import module org.lattejava.http;
 import module org.lattejava.web;
 
 /**
- * Handles the logout path. If the IdP has a logout endpoint, this redirects to it (using a meta refresh for POST
- * requests so a strict CSP does not block the redirect). Otherwise, it clears the tokens and session cookies and
- * redirects to the post-logout page.
+ * Attempts refresh token revocation when configured. With an IdP logout endpoint, redirects to it
+ * using a meta refresh for POST so a strict CSP does not block the redirect. Otherwise, clears the tokens and
+ * session cookies and redirects to the post-logout page.
  *
  * @author Brian Pontarelli
  */
 public class LogoutHandler implements Handler {
+  private static final System.Logger LOG = System.getLogger(LogoutHandler.class.getName());
   private final BrowserSettings browser;
   private final OIDCConfig config;
 
@@ -27,6 +28,9 @@ public class LogoutHandler implements Handler {
   @Override
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
     URI logoutEndpoint = config.logoutEndpoint();
+    Tokens tokens = browser.tokenReader().read(req);
+    revoke(tokens);
+
     if (logoutEndpoint == null) {
       browser.tokenWriter().clear(req, res);
       Tools.clearCookie(req, res, browser.stateCookieName());
@@ -35,7 +39,6 @@ public class LogoutHandler implements Handler {
       return;
     }
 
-    String idToken = browser.tokenReader().read(req).idToken();
     URI returnURI = URI.create(req.getBaseURL() + browser.logoutReturnPath());
 
     StringBuilder url = new StringBuilder(logoutEndpoint.toString());
@@ -44,9 +47,9 @@ public class LogoutHandler implements Handler {
        .append(URLEncoder.encode(returnURI.toString(), StandardCharsets.UTF_8))
        .append("&client_id=")
        .append(URLEncoder.encode(config.clientId(), StandardCharsets.UTF_8));
-    if (idToken != null) {
+    if (tokens.idToken() != null) {
       url.append("&id_token_hint=")
-         .append(URLEncoder.encode(idToken, StandardCharsets.UTF_8));
+         .append(URLEncoder.encode(tokens.idToken(), StandardCharsets.UTF_8));
     }
 
     if (req.getMethod().is(HTTPMethod.POST)) {
@@ -54,6 +57,23 @@ public class LogoutHandler implements Handler {
       Tools.writeMetaRefresh(res, url.toString());
     } else {
       res.sendRedirect(url.toString());
+    }
+  }
+
+  private void revoke(Tokens tokens) {
+    var revoker = browser.refreshTokenRevoker();
+    if (revoker == null) {
+      return;
+    }
+
+    try {
+      revoker.revoke(tokens);
+    } catch (Exception e) {
+      // Provider exceptions can contain tokens or client credentials.
+      LOG.log(System.Logger.Level.WARNING, "Refresh token revocation failed during logout");
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
     }
   }
 }

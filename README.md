@@ -80,6 +80,21 @@ void main() {
 - JTE templates through `JTETemplates`, a `Cookies` helper, localized text through `Messages`, and `RequestContext` for dependency injection.
 - Test helpers in `org.lattejava.web.test`: `WebTest` drives requests against your application, `OIDCTestFixture` logs a user in, and JSON responses can be compared to golden files.
 
+## Revoking refresh tokens on browser logout
+
+Browser logout can revoke the refresh token at the provider. Revocation is off by default. Supply a callback that
+calls the provider's revocation API:
+
+```java
+var browser = BrowserSettings.builder()
+                             .refreshTokenRevoker(tokens -> provider.revoke(tokens.refreshToken()))
+                             .build();
+web.install(OIDC.sessionEndpoints(config, browser));
+```
+
+The callback receives the unverified tokens read from the request, and any of them can be `null`. Verify a token
+before trusting its claims. Set timeouts on network calls because logout waits for the callback. If revocation fails, logout continues and the refresh token may remain valid.
+
 ## Building with Latte
 
 This project uses the Latte CLI. The [Latte Project website](https://lattejava.org) has detailed instructions on installing and using Latte. To install Java 25 and the CLI:

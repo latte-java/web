@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Browser logout can now revoke refresh tokens through `BrowserSettings.Builder.refreshTokenRevoker`. Supply a callback that receives the tokens read from the logout request and calls the provider's revocation API. Revocation is off by default.
+
+### Changed
+
+- **Breaking:** The `BrowserSettings` record adds a final `refreshTokenRevoker` component. Direct constructor callers must pass a revoker or `null` and recompile. Builder callers need no changes.
+
 ### Fixed
 
 - A request with a refresh token and no access token is now refreshed. A browser drops the access cookie when the access token expires, so SSR and SPA users were sent to login or given a 401, with their remaining cookies cleared, instead of being refreshed. API requests that send only a refresh token are refreshed too.
