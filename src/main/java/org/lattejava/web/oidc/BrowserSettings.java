@@ -48,17 +48,6 @@ public record BrowserSettings(
     RefreshTokenRevoker refreshTokenRevoker
 ) {
   /**
-   * Creates browser settings without refresh token revocation.
-   */
-  public BrowserSettings(TokenReader tokenReader, TokenWriter tokenWriter, String stateCookieName, String returnToCookieName,
-                         String loginPath, String callbackPath, String logoutPath, String logoutReturnPath,
-                         String postLoginPage, String postLogoutPage, String errorPage, Handler forbiddenHandler,
-                         Handler unavailableHandler) {
-    this(tokenReader, tokenWriter, stateCookieName, returnToCookieName, loginPath, callbackPath, logoutPath,
-        logoutReturnPath, postLoginPage, postLogoutPage, errorPage, forbiddenHandler, unavailableHandler, null);
-  }
-
-  /**
    * Creates a builder.
    *
    * @return A new Builder pre-populated with sensible defaults.

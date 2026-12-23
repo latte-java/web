@@ -82,22 +82,22 @@ void main() {
 
 ## Revoking refresh tokens on browser logout
 
-Revocation is disabled by default. For a provider supporting [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009), supply
-its trusted HTTPS revocation endpoint and the same client configuration used for login.
+Browser logout can revoke a refresh token even when the provider has no logout URL. Revocation is off by default.
+For [OAuth token revocation](https://www.rfc-editor.org/rfc/rfc7009), supply the trusted provider endpoint and
+the client configuration used for login. Use HTTPS. Loopback HTTP is allowed for local development.
 
 ```java
-var revoker = RefreshTokenRevoker.rfc7009(config, URI.create("https://idp.example.com/oauth2/revoke"));
+var revoker = RefreshTokenRevoker.oauth(config, URI.create("https://idp.example.com/oauth2/revoke"));
 var browser = BrowserSettings.builder().refreshTokenRevoker(revoker).build();
 web.install(OIDC.sessionEndpoints(config, browser));
 ```
 
-For a provider-specific API, pass a lambda such as `tokens -> provider.revoke(tokens.refreshToken())`. The callback
-receives the current request's unverified `Tokens`. Access and ID tokens can be missing or expired. Verify any claims
-you rely on before using them to identify a session.
+For a provider-specific API, use `refreshTokenRevoker(provider::revoke)`. The callback receives the unverified
+refresh token from the request. Set timeouts on network calls because logout waits for the callback.
 
-The logout path calls the revoker once per request with a nonblank refresh token, before clearing local cookies or
-redirecting to the provider. The logout return path skips revocation. Set timeouts on custom calls since logout waits
-for the callback. If it throws, logout continues and the refresh token may remain valid.
+GET and POST to the logout path attempt revocation once when the refresh token is present and nonblank.
+Other methods receive 405. The logout return path skips revocation. If reading or revoking the token fails,
+logout continues and the refresh token may remain valid.
 
 ## Building with Latte
 

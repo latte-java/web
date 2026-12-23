@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Browser logout can now revoke refresh tokens through an opt-in RFC 7009 client or a custom `RefreshTokenRevoker`.
+- Browser logout can now revoke refresh tokens through `BrowserSettings.Builder.refreshTokenRevoker`. Use `RefreshTokenRevoker.oauth` for OAuth providers or supply a callback. Revocation is off by default.
+
+### Changed
+
+- **Breaking:** The `BrowserSettings` record adds a final `refreshTokenRevoker` component. Direct constructor callers must pass a revoker or `null` and recompile. Builder callers need no changes.
+- **Breaking:** The browser logout path accepts GET and POST only. Other methods return 405 without reading or clearing tokens.
 
 ## [0.14.2] - 2026-12-21
 

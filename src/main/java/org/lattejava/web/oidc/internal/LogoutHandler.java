@@ -9,15 +9,14 @@ import module org.lattejava.http;
 import module org.lattejava.web;
 
 /**
- * Handles the logout path. If the IdP has a logout endpoint, this redirects to it (using a meta refresh for POST
- * requests so a strict CSP does not block the redirect). Otherwise, it clears the tokens and session cookies and
- * redirects to the post-logout page.
+ * Attempts refresh token revocation on GET or POST when configured. With an IdP logout endpoint, redirects to it
+ * using a meta refresh for POST so a strict CSP does not block the redirect. Otherwise, clears the tokens and
+ * session cookies and redirects to the post-logout page.
  *
  * @author Brian Pontarelli
  */
 public class LogoutHandler implements Handler {
   private static final System.Logger LOG = System.getLogger(LogoutHandler.class.getName());
-
   private final BrowserSettings browser;
   private final OIDCConfig config;
 
@@ -28,22 +27,16 @@ public class LogoutHandler implements Handler {
 
   @Override
   public void handle(HTTPRequest req, HTTPResponse res) throws Exception {
+    if (!req.getMethod().is(HTTPMethod.GET) && !req.getMethod().is(HTTPMethod.POST)) {
+      res.setStatus(405);
+      res.setHeader("Allow", "GET, POST");
+      return;
+    }
+
     URI logoutEndpoint = config.logoutEndpoint();
-    String idToken = null;
-    if (logoutEndpoint != null || browser.refreshTokenRevoker() != null) {
-      Tokens tokens = browser.tokenReader().read(req);
-      idToken = tokens.idToken();
-      if (browser.refreshTokenRevoker() != null && tokens.refreshToken() != null && !tokens.refreshToken().isBlank()) {
-        try {
-          browser.refreshTokenRevoker().revoke(tokens);
-        } catch (Exception e) {
-          // Provider exceptions can contain tokens or client credentials.
-          LOG.log(System.Logger.Level.WARNING, "Refresh token revocation failed during logout");
-          if (e instanceof InterruptedException) {
-            Thread.currentThread().interrupt();
-          }
-        }
-      }
+    Tokens tokens = readTokens(req);
+    if (tokens != null) {
+      revoke(tokens.refreshToken());
     }
 
     if (logoutEndpoint == null) {
@@ -62,9 +55,9 @@ public class LogoutHandler implements Handler {
        .append(URLEncoder.encode(returnURI.toString(), StandardCharsets.UTF_8))
        .append("&client_id=")
        .append(URLEncoder.encode(config.clientId(), StandardCharsets.UTF_8));
-    if (idToken != null) {
+    if (tokens != null && tokens.idToken() != null) {
       url.append("&id_token_hint=")
-         .append(URLEncoder.encode(idToken, StandardCharsets.UTF_8));
+         .append(URLEncoder.encode(tokens.idToken(), StandardCharsets.UTF_8));
     }
 
     if (req.getMethod().is(HTTPMethod.POST)) {
@@ -72,6 +65,36 @@ public class LogoutHandler implements Handler {
       Tools.writeMetaRefresh(res, url.toString());
     } else {
       res.sendRedirect(url.toString());
+    }
+  }
+
+  private Tokens readTokens(HTTPRequest req) {
+    if (config.logoutEndpoint() == null && browser.refreshTokenRevoker() == null) {
+      return null;
+    }
+
+    try {
+      return browser.tokenReader().read(req);
+    } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "Unable to read tokens during logout");
+      return null;
+    }
+  }
+
+  private void revoke(String refreshToken) {
+    var revoker = browser.refreshTokenRevoker();
+    if (revoker == null || refreshToken == null || refreshToken.isBlank()) {
+      return;
+    }
+
+    try {
+      revoker.revoke(refreshToken);
+    } catch (Exception e) {
+      // Provider exceptions can contain tokens or client credentials.
+      LOG.log(System.Logger.Level.WARNING, "Refresh token revocation failed during logout");
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
     }
   }
 }
