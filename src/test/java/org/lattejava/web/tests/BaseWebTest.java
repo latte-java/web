@@ -13,6 +13,14 @@ public abstract class BaseWebTest {
 
   public static final String BASE_URL = "http://localhost:" + PORT;
 
+  // Every test starts and stops a server, which logs at INFO. Held in a field because the JDK only keeps a weak
+  // reference to a logger.
+  private static final java.util.logging.Logger LIBRARY_LOGGER = java.util.logging.Logger.getLogger("org.lattejava");
+
+  static {
+    LIBRARY_LOGGER.setLevel(java.util.logging.Level.WARNING);
+  }
+
   public static HttpResponse<String> get(String path, String cookieHeader) throws Exception {
     try (HttpClient client = HttpClient.newBuilder()
                                        .followRedirects(HttpClient.Redirect.NEVER)
