@@ -13,6 +13,17 @@ public abstract class BaseWebTest {
 
   public static final String BASE_URL = "http://localhost:" + PORT;
 
+  // Starting and stopping servers and building bean scopes logs at INFO. Held in a field because the JDK only keeps a
+  // weak reference to a logger.
+  private static final List<java.util.logging.Logger> LIBRARY_LOGGERS = List.of(
+      java.util.logging.Logger.getLogger("io.avaje.inject"),
+      java.util.logging.Logger.getLogger("org.lattejava")
+  );
+
+  static {
+    LIBRARY_LOGGERS.forEach(logger -> logger.setLevel(java.util.logging.Level.WARNING));
+  }
+
   public static HttpResponse<String> get(String path, String cookieHeader) throws Exception {
     try (HttpClient client = HttpClient.newBuilder()
                                        .followRedirects(HttpClient.Redirect.NEVER)
