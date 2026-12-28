@@ -1,0 +1,96 @@
+/*
+ * Copyright (c) 2026 The Latte Project
+ * SPDX-License-Identifier: MIT
+ */
+
+// Read the web version from the parent project.latte so the dependency is declared in one place. {integration} resolves to whatever was
+// last published locally via `latte int` from the repo root.
+def parentLatteText = new File("../../project.latte").text
+def versionMatcher = parentLatteText =~ /name:\s*"web"[^)]*version:\s*"([^"]+)"/
+if (!versionMatcher.find()) {
+  fail("Could not extract web version from ../../project.latte")
+}
+def webVersion = versionMatcher.group(1)
+
+project(group: "org.lattejava", name: "self", version: "0.1.0", licenses: ["MIT"]) {
+  workflow {
+    standard()
+
+    // jOOQ declares Maven dependencies with non-semantic versions (io.r2dbc:r2dbc-spi + its parent POM).
+    // jOOQ's module-info `requires` r2dbc.spi, so it must be present; these mappings let Latte resolve it.
+    semanticVersions {
+      mapping(id: "io.r2dbc:r2dbc-spi:1.0.0.RELEASE", version: "1.0.0")
+      mapping(id: "io.r2dbc:r2dbc-spi-parent:1.0.0.RELEASE", version: "1.0.0")
+    }
+  }
+
+  dependencies {
+    group(name: "compile-processors") {
+      dependency(id: "io.avaje:avaje-inject-generator:12.8")
+      dependency(id: "org.lattejava:json:0.5.3")
+    }
+    group(name: "compile") {
+      dependency(id: "com.zaxxer:HikariCP:7.1.0")
+      dependency(id: "io.avaje:avaje-applog:1.2")
+      dependency(id: "io.avaje:avaje-inject:12.8")
+      // jOOQ's module-info `requires static` r2dbc and reactive-streams, so javac needs them on the module path.
+      dependency(id: "io.r2dbc:r2dbc-spi:1.0.0.RELEASE")
+      dependency(id: "jakarta.inject:jakarta.inject-api:2.0.1")
+      dependency(id: "org.jooq:jooq:3.21.10")
+      dependency(id: "org.jspecify:jspecify:1.0.1")
+      dependency(id: "org.lattejava:http:0.4.2")
+      dependency(id: "org.lattejava:web:${webVersion}-{integration}")
+      dependency(id: "org.postgresql:postgresql:42.7.15")
+      dependency(id: "org.reactivestreams:reactive-streams:1.0.4")
+    }
+  }
+
+  publications {
+    standard()
+  }
+}
+
+// Plugins
+dependency = loadPlugin(id: "org.lattejava.plugin:dependency:0.6.0")
+file = loadPlugin(id: "org.lattejava.plugin:file:0.6.2")
+idea = loadPlugin(id: "org.lattejava.plugin:idea:0.6.1")
+java = loadPlugin(id: "org.lattejava.plugin:java:0.6.3")
+
+java.settings.javaVersion = "25"
+
+target(name: "clean", description: "Cleans the build directory") {
+  java.clean()
+}
+
+target(name: "compile", description: "Compiles the Java source files") {
+  java.compile()
+}
+
+target(name: "jar", description: "Builds the project JARs", dependsOn: ["compile"]) {
+  java.jar()
+}
+
+target(name: "app", description: "Builds the app", dependsOn: ["jar"]) {
+  // Copy all compile dependencies to be able to run command line
+  dependency.copy(to: "build/dist/lib") {
+    dependencies(group: "compile", transitive: true, fetchSource: false, transitiveGroups: ["compile", "runtime"])
+  }
+
+  file.copy(to: "build/dist/lib") {
+    fileSet(dir: "build/jars", includePatterns: [/self-${project.version}.jar/])
+  }
+
+  file.copy(to: "build/dist") {
+    fileSet(dir: "src/main/script")
+  }
+}
+
+target(name: "idea", description: "Updates the IntelliJ IDEA module file") {
+  idea.iml()
+}
+
+target(name: "start", description: "Starts the Latte Web server for load testing", dependsOn: ["app"]) {
+  if (new ProcessBuilder('./start.sh').directory(new File("build/dist")).inheritIO().start().waitFor() != 0) {
+    fail("Unable to start the server!")
+  }
+}

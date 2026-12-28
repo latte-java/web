@@ -126,6 +126,37 @@ latte test --test=RoutingTest   # Run a single test class
 latte clean int            # Clean, build, test and publish to your local Latte repository
 ```
 
+## Performance
+
+Benchmark results comparing Latte Web against other Java web frameworks. Every application serves the same JSON API,
+`GET /api/users/{id}`, from the same PostgreSQL table of 1,000,000 users.
+
+<!-- README:PERFORMANCE:START -->
+
+**Scenario: `user-by-id`** (12 threads, 100 connections)
+
+| # | Server | Requests/sec | Errors/sec | Avg latency (ms) | P50 latency (ms) | P99 latency (ms) | vs leader | vs Latte Web |
+|--:|:-------|--:|--:|--:|--:|--:|--:|--:|
+| 1 | Latte Web | 36,905 | 0 | 2.84 | 2.52 | 10.92 | 100.0 % | 100.0 % |
+| 2 | Spring Boot | 17,413 | 0 | 7.08 | 4.95 | 50.68 | 47.2 % | 47.2 % |
+
+See [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md) for every scenario.
+
+_Benchmark performed 2026-12-27 on MacBook Air, Apple M4, 10 cores, 32 GB RAM._
+_OS: macOS 27.0.1 (arm64)._
+_Java: openjdk version "25.0.5.1" 2026-11-17 LTS._
+_Versions: wrk 4.2.0._
+
+The original command was not recorded. This example uses the available run settings.
+
+```bash
+cd benchmarks
+./run-benchmarks.sh
+./update-benchmarks.sh results/2026-12-27T22-47-21Z.json
+```
+
+<!-- README:PERFORMANCE:END -->
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).

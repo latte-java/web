@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "timestamp": "2026-12-27T22:10:06Z",
+  "system": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "osVersion": "macOS 27.0.1",
+    "machineModel": "MacBook Air",
+    "cpuModel": "Apple M4",
+    "cpuCores": 10,
+    "ramGB": 32,
+    "javaVersion": "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+    "description": "Local benchmark"
+  },
+  "tools": {
+    "wrkVersion": "wrk 4.2.0 [kqueue] Copyright (C) 2012 Will Glozer"
+  },
+  "git": {
+    "commit": "009c94e",
+    "dirty": false
+  },
+  "database": {
+    "poolSize": 10
+  },
+  "results": [
+    {
+      "server": "self",
+      "tool": "wrk",
+      "protocol": "http/1.1",
+      "scenario": "user-by-id",
+      "config": {
+        "threads": 12,
+        "connections": 100,
+        "duration": "5s",
+        "endpoint": "/api/users/{id}",
+        "trial": 1
+      },
+      "metrics": {
+        "requests": 176294,
+        "duration_us": 5101629,
+        "rps": 34556.41,
+        "avg_latency_us": 3344.59,
+        "p50_us": 2551,
+        "p90_us": 6895,
+        "p99_us": 17270,
+        "max_us": 69650,
+        "errors_connect": 0,
+        "errors_read": 0,
+        "errors_write": 0,
+        "errors_timeout": 0,
+        "errors_status": 0
+      }
+    },
+    {
+      "server": "self",
+      "tool": "wrk",
+      "protocol": "http/1.1",
+      "scenario": "user-by-id-high-concurrency",
+      "config": {
+        "threads": 12,
+        "connections": 1000,
+        "duration": "5s",
+        "endpoint": "/api/users/{id}",
+        "trial": 1
+      },
+      "metrics": {
+        "requests": 186655,
+        "duration_us": 5008716,
+        "rps": 37266.04,
+        "avg_latency_us": 28760.73,
+        "p50_us": 26508,
+        "p90_us": 54219,
+        "p99_us": 104547,
+        "max_us": 230489,
+        "errors_connect": 0,
+        "errors_read": 287,
+        "errors_write": 130,
+        "errors_timeout": 0,
+        "errors_status": 0
+      }
+    },
+    {
+      "server": "spring-boot",
+      "tool": "wrk",
+      "protocol": "http/1.1",
+      "scenario": "user-by-id",
+      "config": {
+        "threads": 12,
+        "connections": 100,
+        "duration": "5s",
+        "endpoint": "/api/users/{id}",
+        "trial": 1
+      },
+      "metrics": {
+        "requests": 67007,
+        "duration_us": 5005999,
+        "rps": 13385.34,
+        "avg_latency_us": 9855.76,
+        "p50_us": 6442,
+        "p90_us": 20033,
+        "p99_us": 70225,
+        "max_us": 238515,
+        "errors_connect": 0,
+        "errors_read": 0,
+        "errors_write": 0,
+        "errors_timeout": 0,
+        "errors_status": 0
+      }
+    },
+    {
+      "server": "spring-boot",
+      "tool": "wrk",
+      "protocol": "http/1.1",
+      "scenario": "user-by-id-high-concurrency",
+      "config": {
+        "threads": 12,
+        "connections": 1000,
+        "duration": "5s",
+        "endpoint": "/api/users/{id}",
+        "trial": 1
+      },
+      "metrics": {
+        "requests": 99891,
+        "duration_us": 5009481,
+        "rps": 19940.39,
+        "avg_latency_us": 49595.64,
+        "p50_us": 48213,
+        "p90_us": 65416,
+        "p99_us": 86671,
+        "max_us": 147640,
+        "errors_connect": 0,
+        "errors_read": 0,
+        "errors_write": 0,
+        "errors_timeout": 0,
+        "errors_status": 0
+      }
+    }
+  ]
+}
